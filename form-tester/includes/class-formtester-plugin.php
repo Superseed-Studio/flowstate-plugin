@@ -48,6 +48,7 @@ final class FormTester_Plugin {
 	 */
 	private function __construct() {
 		FormTester_Mail::init();
+		FormTester_Updater::init();
 
 		add_action( 'plugins_loaded', array( $this, 'load_adapters' ), 20 );
 		add_action( 'send_headers', array( $this, 'no_cache_for_tests' ) );

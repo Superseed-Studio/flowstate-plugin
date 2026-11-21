@@ -20,7 +20,50 @@ final class FormTester_Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_formtester_save', array( __CLASS__, 'save' ) );
+		add_action( 'admin_post_formtester_check_updates', array( __CLASS__, 'check_updates' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FORMTESTER_FILE ), array( __CLASS__, 'action_links' ) );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+	}
+
+	/**
+	 * URL that forces an update check.
+	 *
+	 * @param string $return_to Where to go afterwards.
+	 */
+	private static function check_updates_url( string $return_to ): string {
+		return wp_nonce_url( add_query_arg( array( 'action' => 'formtester_check_updates', 'return_to' => rawurlencode( $return_to ) ), admin_url( 'admin-post.php' ) ), 'formtester_check_updates' );
+	}
+
+	/**
+	 * Adds "Check for updates" under the plugin on the Plugins screen.
+	 *
+	 * @param array  $meta Row meta links.
+	 * @param string $file Plugin basename.
+	 */
+	public static function row_meta( $meta, $file ) {
+		if ( plugin_basename( FORMTESTER_FILE ) === $file && current_user_can( 'update_plugins' ) ) {
+			$meta[] = '<a href="' . esc_url( self::check_updates_url( 'plugins.php' ) ) . '">' . esc_html__( 'Check for updates', 'form-tester' ) . '</a>';
+		}
+		return $meta;
+	}
+
+	/**
+	 * Clears cached release info and re-runs WordPress's plugin update check.
+	 */
+	public static function check_updates(): void {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'form-tester' ), 403 );
+		}
+		check_admin_referer( 'formtester_check_updates' );
+
+		FormTester_Updater::clear_cache();
+		delete_site_transient( 'update_plugins' );
+		wp_update_plugins();
+
+		$return_to = isset( $_GET['return_to'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['return_to'] ) ) ) : 'plugins.php';
+		$allowed   = array( 'plugins.php', 'options-general.php?page=' . self::SLUG );
+		wp_safe_redirect( admin_url( in_array( $return_to, $allowed, true ) ? $return_to : 'plugins.php' ) );
+		exit;
 	}
 
 	/**
@@ -162,9 +205,51 @@ final class FormTester_Admin {
 				<?php submit_button(); ?>
 			</form>
 
+			<h2><?php esc_html_e( 'Updates', 'form-tester' ); ?></h2>
+			<?php self::render_update_status(); ?>
+
 			<h2><?php esc_html_e( 'Recent test activity', 'form-tester' ); ?></h2>
 			<?php self::render_events(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Installed vs latest version.
+	 */
+	private static function render_update_status(): void {
+		$release = FormTester_Updater::latest_release();
+		?>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Installed', 'form-tester' ); ?></th>
+				<td><?php echo esc_html( FORMTESTER_VERSION ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Latest release', 'form-tester' ); ?></th>
+				<td>
+					<?php if ( is_wp_error( $release ) ) : ?>
+						<span style="color:#b32d2e"><?php echo esc_html( $release->get_error_message() ); ?></span>
+					<?php else : ?>
+						<?php echo esc_html( $release['version'] ); ?>
+						<?php if ( version_compare( $release['version'], FORMTESTER_VERSION, '>' ) ) : ?>
+							— <a href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'update available', 'form-tester' ); ?></a>
+						<?php else : ?>
+							<span class="description"><?php esc_html_e( '(up to date)', 'form-tester' ); ?></span>
+						<?php endif; ?>
+					<?php endif; ?>
+					<p class="description">
+						<?php
+						/* translators: %s: GitHub repository. */
+						printf( esc_html__( 'From GitHub repository %s.', 'form-tester' ), '<code>' . esc_html( FormTester_Updater::repo() ) . '</code>' );
+						echo ' ';
+						echo FormTester_Updater::has_token() ? esc_html__( 'Access token configured.', 'form-tester' ) : esc_html__( 'No access token (needed for a private repository).', 'form-tester' );
+						?>
+					</p>
+					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'options-general.php?page=' . self::SLUG ) ); ?>"><?php esc_html_e( 'Check for updates', 'form-tester' ); ?></a></p>
+				</td>
+			</tr>
+		</table>
 		<?php
 	}
 

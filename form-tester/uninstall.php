@@ -24,3 +24,5 @@ foreach ( array(
 }
 
 wp_clear_scheduled_hook( 'formtester_cleanup' );
+
+delete_site_transient( 'formtester_update_release' );

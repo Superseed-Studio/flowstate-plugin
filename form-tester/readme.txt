@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,9 @@ Supported: Contact Form 7, Gravity Forms, WPForms, WooCommerce (classic and bloc
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.1.2 =
+* Updates itself from GitHub releases. For a private repository, define FORMTESTER_GITHUB_TOKEN in wp-config.php.
 
 = 0.1.1 =
 * Clearer error when the site URL in Form Tester does not match the site.
