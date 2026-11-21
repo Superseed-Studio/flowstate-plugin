@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,9 @@ Supported: Contact Form 7, Gravity Forms, WPForms, WooCommerce (classic and bloc
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.1.4 =
+* Test runs can ask for their email to be delivered to the service's test inbox (never to real recipients), so delivery and SPF/DKIM/DMARC can be checked.
 
 = 0.1.3 =
 * Finds forms placed with page builders (Elementor, Bricks, Beaver Builder, Breakdance, Oxygen), reusable blocks and builder templates; site-wide header/footer templates map to the home page.

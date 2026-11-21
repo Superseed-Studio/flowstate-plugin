@@ -30,11 +30,11 @@ final class FormTester_Mail {
 	 * @param array $atts wp_mail() arguments.
 	 */
 	public static function filter_wp_mail( $atts ) {
-		if ( ! is_array( $atts ) || ! FormTester_Context::is_test() || FormTester_Settings::MAIL_REDIRECT !== FormTester_Settings::mail_mode() ) {
+		if ( ! is_array( $atts ) || ! FormTester_Context::is_test() || FormTester_Settings::MAIL_REDIRECT !== FormTester_Context::mail_mode() ) {
 			return $atts;
 		}
 
-		$inbox = str_replace( '{test_id}', FormTester_Context::test_id(), FormTester_Settings::inbox() );
+		$inbox = FormTester_Context::inbox();
 		if ( ! is_email( $inbox ) ) {
 			// Misconfigured inbox: fall back to capture rather than mailing real people.
 			return $atts;
@@ -58,8 +58,8 @@ final class FormTester_Mail {
 			return $short_circuit;
 		}
 
-		if ( FormTester_Settings::MAIL_REDIRECT === FormTester_Settings::mail_mode() ) {
-			$inbox = str_replace( '{test_id}', FormTester_Context::test_id(), FormTester_Settings::inbox() );
+		if ( FormTester_Settings::MAIL_REDIRECT === FormTester_Context::mail_mode() ) {
+			$inbox = FormTester_Context::inbox();
 			if ( is_email( $inbox ) ) {
 				return $short_circuit; // Already rewritten in filter_wp_mail(); let it send.
 			}

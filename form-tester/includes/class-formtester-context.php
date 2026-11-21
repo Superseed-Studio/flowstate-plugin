@@ -86,6 +86,32 @@ final class FormTester_Context {
 	}
 
 	/**
+	 * Mail mode for this test: the signed token can ask for "redirect" (send to the
+	 * service's test inbox) or "capture"; otherwise the site setting applies.
+	 */
+	public static function mail_mode(): string {
+		$claims = self::claims();
+		$mode   = $claims['opts']['mail_mode'] ?? null;
+		if ( in_array( $mode, array( FormTester_Settings::MAIL_CAPTURE, FormTester_Settings::MAIL_REDIRECT ), true ) ) {
+			return $mode;
+		}
+		return FormTester_Settings::mail_mode();
+	}
+
+	/**
+	 * Inbox address for redirected test mail: from the signed token if present,
+	 * otherwise the site's template with {test_id} filled in.
+	 */
+	public static function inbox(): string {
+		$claims = self::claims();
+		$inbox  = (string) ( $claims['opts']['inbox'] ?? '' );
+		if ( '' !== $inbox && is_email( $inbox ) ) {
+			return $inbox;
+		}
+		return str_replace( '{test_id}', self::test_id(), FormTester_Settings::inbox() );
+	}
+
+	/**
 	 * Resets cached detection (used by tests).
 	 */
 	public static function reset(): void {
