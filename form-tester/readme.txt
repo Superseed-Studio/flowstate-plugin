@@ -1,0 +1,44 @@
+=== Form Tester ===
+Contributors: formtester
+Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravity forms
+Requires at least: 6.2
+Tested up to: 7.1
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Automated, scheduled tests of your forms and WooCommerce checkout, with no test data left behind.
+
+== Description ==
+
+Form Tester submits your forms and places checkout orders on a schedule in a real browser, then confirms that the entry was saved and the notification email was generated. If something breaks after an update, you get an alert with a video of the failed run.
+
+This plugin is the site-side connector. It requires a Form Tester account.
+
+During a verified test run (and only then) the plugin:
+
+* skips captcha and spam checks for that request only, so real visitors stay protected
+* captures test emails instead of sending them, or redirects them to a test inbox
+* skips CRM, newsletter and webhook integrations
+* provides a test payment method for WooCommerce that real customers never see
+* deletes test entries and orders when the run ends
+
+Test runs are authenticated with short-lived RS256-signed tokens bound to your site. Query strings, cookies and IP addresses are never trusted.
+
+Supported: Contact Form 7, Gravity Forms, WPForms, WooCommerce (classic and block checkout).
+
+== Installation ==
+
+1. Install and activate the plugin.
+2. In the Form Tester dashboard, add your site and copy its connection key.
+3. Paste the key in Settings → Form Tester and save.
+
+== Data shared ==
+
+When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
+
+== Changelog ==
+
+= 0.1.0 =
+* First release.
