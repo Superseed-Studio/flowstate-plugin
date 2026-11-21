@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.5
+Stable tag: 0.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ During a verified test run (and only then) the plugin:
 
 Test runs are authenticated with short-lived RS256-signed tokens bound to your site. Query strings, cookies and IP addresses are never trusted.
 
-Supported: Contact Form 7, Gravity Forms, WPForms, WooCommerce (classic and block checkout).
+Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Ninja Forms, Formidable Forms, Everest Forms, WS Form, WooCommerce (classic and block checkout).
 
 == Installation ==
 
@@ -39,6 +39,9 @@ Supported: Contact Form 7, Gravity Forms, WPForms, WooCommerce (classic and bloc
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.1.6 =
+* New adapters: Forminator, Fluent Forms, Ninja Forms, Formidable Forms, Everest Forms and WS Form (spam/captcha bypass for tests, submission recording, entry cleanup, integrations skipped).
 
 = 0.1.5 =
 * Each test email is logged once, even when a mail plugin (such as Postmark) runs WordPress's mail filter several times.

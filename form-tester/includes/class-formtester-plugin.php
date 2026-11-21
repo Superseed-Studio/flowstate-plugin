@@ -89,6 +89,12 @@ final class FormTester_Plugin {
 			'FormTester_Adapter_CF7',
 			'FormTester_Adapter_GravityForms',
 			'FormTester_Adapter_WPForms',
+			'FormTester_Adapter_Forminator',
+			'FormTester_Adapter_FluentForms',
+			'FormTester_Adapter_NinjaForms',
+			'FormTester_Adapter_Formidable',
+			'FormTester_Adapter_EverestForms',
+			'FormTester_Adapter_WSForm',
 			'FormTester_Adapter_WooCommerce',
 		);
 
