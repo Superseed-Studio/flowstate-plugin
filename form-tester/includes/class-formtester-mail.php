@@ -16,6 +16,13 @@ final class FormTester_Mail {
 	const BODY_LIMIT = 20000;
 
 	/**
+	 * Messages already logged in this request, by fingerprint.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static $logged = array();
+
+	/**
 	 * Hooks mail filters.
 	 */
 	public static function init(): void {
@@ -108,13 +115,25 @@ final class FormTester_Mail {
 		}
 
 		$attachments = array_map( 'basename', array_filter( (array) ( $atts['attachments'] ?? array() ), 'is_string' ) );
+		$to          = array_values( array_filter( array_map( 'strval', (array) $to ) ) );
+
+		// Some mail plugins (e.g. Postmark) run the wp_mail filter several times for one
+		// message. Already rewritten to the inbox means a later pass of a logged message.
+		if ( '' !== $inbox && array( strtolower( $inbox ) ) === array_map( 'strtolower', $to ) ) {
+			return;
+		}
+		$fingerprint = md5( wp_json_encode( array( $mode, $to, (string) ( $atts['subject'] ?? '' ), (string) ( $atts['message'] ?? '' ) ) ) );
+		if ( isset( self::$logged[ $fingerprint ] ) ) {
+			return;
+		}
+		self::$logged[ $fingerprint ] = true;
 
 		FormTester_Store::record(
 			FormTester_Store::TYPE_EMAIL,
 			'mail',
 			array(
 				'mode'        => $mode,
-				'to'          => array_values( array_filter( array_map( 'strval', (array) $to ) ) ),
+				'to'          => $to,
 				'redirect_to' => $inbox,
 				'subject'     => (string) ( $atts['subject'] ?? '' ),
 				'headers'     => array_values( array_filter( array_map( 'strval', (array) $headers ) ) ),
