@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ During a verified test run (and only then) the plugin:
 * skips CRM, newsletter and webhook integrations
 * provides a test payment method for WooCommerce that real customers never see
 * deletes test entries and orders when the run ends
+* tells the service when plugins, themes or WordPress are updated, so your tests re-run straight away
+* relaxes site-wide anti-spam (Akismet, Cloudflare Turnstile, hCaptcha, CleanTalk, OOPSpam) for verified test requests only
+* allowlists the test server's IP in Wordfence, Solid Security, All-In-One Security and Defender (optional, on by default; removed again on deactivation)
 
 Test runs are authenticated with short-lived RS256-signed tokens bound to your site. Query strings, cookies and IP addresses are never trusted.
 
@@ -39,6 +42,12 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.1.7 =
+* Tests re-run automatically after plugin, theme or core updates.
+* Site-wide anti-spam plugins are relaxed for verified test requests only (Akismet, Cloudflare Turnstile, hCaptcha, CleanTalk, OOPSpam).
+* The test server IP is allowlisted in Wordfence, Solid Security, All-In-One Security and Defender (optional), and removed on deactivation.
+* The plugin keeps the service address current from signed requests.
 
 = 0.1.6 =
 * New adapters: Forminator, Fluent Forms, Ninja Forms, Formidable Forms, Everest Forms and WS Form (spam/captcha bypass for tests, submission recording, entry cleanup, integrations skipped).

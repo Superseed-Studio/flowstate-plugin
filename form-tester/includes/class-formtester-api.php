@@ -82,6 +82,13 @@ final class FormTester_API {
 		if ( ! FormTester_Store::consume_nonce( (string) $claims['jti'], (int) $claims['exp'] ) ) {
 			return new WP_Error( 'formtester_replay', 'Token already used.', array( 'status' => 401 ) );
 		}
+		// Signed claims keep the service URL (for update pings) and test server IP current.
+		if ( ! empty( $claims['api_base'] ) ) {
+			FormTester_Settings::update_api_base( (string) $claims['api_base'] );
+		}
+		if ( ! empty( $claims['agent_ip'] ) ) {
+			FormTester_Security::learn_agent_ip( (string) $claims['agent_ip'] );
+		}
 		nocache_headers();
 		return true;
 	}
@@ -101,6 +108,8 @@ final class FormTester_API {
 			'site_url'       => home_url(),
 			'adapters'       => $adapters,
 			'mail_mode'      => FormTester_Settings::mail_mode(),
+			'last_update'    => FormTester_Updates::last(),
+			'allowlisted_in' => FormTester_Security::applied_to(),
 			'woocommerce'    => null,
 		);
 

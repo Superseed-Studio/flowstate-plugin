@@ -77,6 +77,31 @@ final class FormTester_Settings {
 	}
 
 	/**
+	 * Updates where the service lives (from a verified token), e.g. after the
+	 * service moved from a local runner to its hosted URL.
+	 *
+	 * @param string $api_base Service base URL.
+	 */
+	public static function update_api_base( string $api_base ): void {
+		$conn = self::connection();
+		if ( ! $conn || ! self::is_http_url( $api_base ) || $conn['api_base'] === $api_base ) {
+			return;
+		}
+		$conn['api_base'] = esc_url_raw( $api_base );
+		update_option( self::OPT_CONNECTION, $conn, false );
+	}
+
+	/**
+	 * Whether a string is an absolute http(s) URL.
+	 *
+	 * @param string $url URL.
+	 */
+	public static function is_http_url( string $url ): bool {
+		$parts = wp_parse_url( $url );
+		return is_array( $parts ) && in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) && ! empty( $parts['host'] );
+	}
+
+	/**
 	 * Removes the stored connection.
 	 */
 	public static function disconnect(): void {

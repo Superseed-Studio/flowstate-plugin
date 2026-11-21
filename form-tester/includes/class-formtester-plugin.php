@@ -49,6 +49,8 @@ final class FormTester_Plugin {
 	private function __construct() {
 		FormTester_Mail::init();
 		FormTester_Updater::init();
+		FormTester_Updates::init();
+		FormTester_Security::init();
 
 		add_action( 'plugins_loaded', array( $this, 'load_adapters' ), 20 );
 		add_action( 'send_headers', array( $this, 'no_cache_for_tests' ) );
@@ -75,6 +77,7 @@ final class FormTester_Plugin {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( self::CRON_HOOK );
+		FormTester_Security::remove_all(); // Take the test server's IP back out of security plugins.
 	}
 
 	/**
@@ -84,6 +87,8 @@ final class FormTester_Plugin {
 		if ( get_option( 'formtester_db_version' ) !== FormTester_Store::DB_VERSION ) {
 			FormTester_Store::install();
 		}
+
+		FormTester_Antispam::init();
 
 		$classes = array(
 			'FormTester_Adapter_CF7',

@@ -26,3 +26,7 @@ foreach ( array(
 wp_clear_scheduled_hook( 'formtester_cleanup' );
 
 delete_site_transient( 'formtester_update_release' );
+
+foreach ( array( 'formtester_last_update', 'formtester_agent_ip', 'formtester_allowlist_ip', 'formtester_allowlisted' ) as $option ) {
+	delete_option( $option );
+}

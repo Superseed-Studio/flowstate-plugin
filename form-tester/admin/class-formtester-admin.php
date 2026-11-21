@@ -113,6 +113,12 @@ final class FormTester_Admin {
 			update_option( FormTester_Settings::OPT_INBOX, $inbox, false );
 
 			update_option( FormTester_Settings::OPT_DISABLE_INTEGRATIONS, ! empty( $_POST['disable_integrations'] ), false );
+
+			$allowlist = ! empty( $_POST['allowlist_ip'] );
+			if ( FormTester_Security::enabled() !== $allowlist ) {
+				update_option( FormTester_Security::OPT_ENABLED, $allowlist, false );
+				FormTester_Security::sync();
+			}
 		}
 
 		wp_safe_redirect( add_query_arg( array( 'page' => self::SLUG, 'formtester_notice' => $notice ), admin_url( 'options-general.php' ) ) );
@@ -198,6 +204,24 @@ final class FormTester_Admin {
 						<th scope="row"><?php esc_html_e( 'Integrations', 'form-tester' ); ?></th>
 						<td>
 							<label><input type="checkbox" name="disable_integrations" value="1" <?php checked( FormTester_Settings::disable_integrations() ); ?> /> <?php esc_html_e( 'Skip CRM, newsletter and webhook feeds for test submissions', 'form-tester' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Security plugins', 'form-tester' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="allowlist_ip" value="1" <?php checked( FormTester_Security::enabled() ); ?> /> <?php esc_html_e( 'Allowlist the Form Tester test server in Wordfence, Solid Security, All-In-One Security and Defender', 'form-tester' ); ?></label>
+							<p class="description">
+								<?php
+								$ip = FormTester_Security::agent_ip();
+								if ( ! $ip ) {
+									esc_html_e( 'The test server IP is learned on the first test run.', 'form-tester' );
+								} else {
+									$where = FormTester_Security::applied_to();
+									/* translators: 1: IP address, 2: plugin names. */
+									printf( esc_html__( 'Test server: %1$s. Allowlisted in: %2$s.', 'form-tester' ), '<code>' . esc_html( $ip ) . '</code>', esc_html( $where ? implode( ', ', $where ) : __( 'no security plugins found', 'form-tester' ) ) );
+								}
+								?>
+							</p>
 						</td>
 					</tr>
 				</table>
