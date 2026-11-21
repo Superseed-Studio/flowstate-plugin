@@ -36,7 +36,8 @@ class FormTester_Adapter_CF7 extends FormTester_Adapter {
 			$forms[] = array(
 				'id'       => $id,
 				'title'    => (string) $form->title(),
-				'selector' => sprintf( 'div.wpcf7[id^="wpcf7-f%s-"] form', $id ),
+				'selector'   => sprintf( 'div.wpcf7[id^="wpcf7-f%s-"] form', $id ),
+				'page_count' => 1,
 			);
 		}
 		return $forms;

@@ -37,11 +37,18 @@ class FormTester_Adapter_GravityForms extends FormTester_Adapter {
 	public function list_forms(): array {
 		$forms = array();
 		foreach ( (array) GFAPI::get_forms( true, false ) as $form ) {
-			$id      = (string) $form['id'];
+			$id    = (string) $form['id'];
+			$pages = 1;
+			foreach ( (array) ( $form['fields'] ?? array() ) as $field ) {
+				if ( is_object( $field ) && 'page' === $field->type ) {
+					++$pages;
+				}
+			}
 			$forms[] = array(
-				'id'       => $id,
-				'title'    => (string) $form['title'],
-				'selector' => '#gform_' . $id,
+				'id'         => $id,
+				'title'      => (string) $form['title'],
+				'selector'   => '#gform_' . $id,
+				'page_count' => $pages,
 			);
 		}
 		return $forms;

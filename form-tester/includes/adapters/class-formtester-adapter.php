@@ -31,7 +31,7 @@ abstract class FormTester_Adapter {
 	/**
 	 * Forms this plugin provides.
 	 *
-	 * @return array<int,array{id:string,title:string,selector:string}>
+	 * @return array<int,array{id:string,title:string,selector:string,page_count:int}>
 	 */
 	public function list_forms(): array {
 		return array();

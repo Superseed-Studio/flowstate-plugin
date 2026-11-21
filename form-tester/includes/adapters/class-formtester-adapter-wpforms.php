@@ -42,12 +42,34 @@ class FormTester_Adapter_WPForms extends FormTester_Adapter {
 		);
 		foreach ( $posts as $post ) {
 			$forms[] = array(
-				'id'       => (string) $post->ID,
-				'title'    => (string) $post->post_title,
-				'selector' => '#wpforms-form-' . $post->ID,
+				'id'         => (string) $post->ID,
+				'title'      => (string) $post->post_title,
+				'selector'   => '#wpforms-form-' . $post->ID,
+				'page_count' => self::page_count( (string) $post->post_content ),
 			);
 		}
 		return $forms;
+	}
+
+	/**
+	 * Number of pages in a form. Page breaks marked "top" or "bottom" only
+	 * frame the form; every other page break starts a new page.
+	 *
+	 * @param string $content Form JSON (post_content).
+	 */
+	private static function page_count( string $content ): int {
+		// Page breaks only render in WPForms Pro; Lite shows every field on one page.
+		if ( ! function_exists( 'wpforms' ) || ! method_exists( wpforms(), 'is_pro' ) || ! wpforms()->is_pro() ) {
+			return 1;
+		}
+		$data  = json_decode( $content, true );
+		$pages = 1;
+		foreach ( (array) ( $data['fields'] ?? array() ) as $field ) {
+			if ( 'pagebreak' === ( $field['type'] ?? '' ) && ! in_array( $field['position'] ?? '', array( 'top', 'bottom' ), true ) ) {
+				++$pages;
+			}
+		}
+		return $pages;
 	}
 
 	/**
