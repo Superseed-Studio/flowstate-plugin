@@ -45,7 +45,12 @@ final class FormTester_Auth {
 	 * @param string $url URL.
 	 */
 	public static function normalize_url( string $url ): string {
-		$parts = wp_parse_url( trim( $url ) );
+		$url = trim( $url );
+		// Token audiences carry no scheme ("example.com/blog"); without one, PHP parses the host as a path.
+		if ( '' !== $url && false === strpos( $url, '://' ) ) {
+			$url = 'https://' . $url;
+		}
+		$parts = wp_parse_url( $url );
 		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
 			return '';
 		}
@@ -96,7 +101,16 @@ final class FormTester_Auth {
 
 		foreach ( $checks as $name => $ok ) {
 			if ( ! $ok ) {
-				return new WP_Error( 'formtester_claim_' . $name, 'Token rejected (' . $name . ').', array( 'status' => 401 ) );
+				$message = 'Token rejected (' . $name . ').';
+				if ( 'aud' === $name ) {
+					// Safe to reveal: only reached after the signature has been verified.
+					$message = sprintf(
+						'Token rejected (aud): it is for "%s" but this site identifies as "%s". Make the site URL in Form Tester match, or set the formtester_site_url filter.',
+						self::normalize_url( (string) ( $claims['aud'] ?? '' ) ),
+						self::site_audience()
+					);
+				}
+				return new WP_Error( 'formtester_claim_' . $name, $message, array( 'status' => 401 ) );
 			}
 		}
 
