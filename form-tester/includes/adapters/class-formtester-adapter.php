@@ -31,7 +31,7 @@ abstract class FormTester_Adapter {
 	/**
 	 * Forms this plugin provides.
 	 *
-	 * @return array<int,array{id:string,title:string,selector:string,page_count:int}>
+	 * @return array<int,array{id:string,title:string,selector:string,page_count:int,html_marker:string}> html_marker is a JavaScript regex source that matches the rendered form.
 	 */
 	public function list_forms(): array {
 		return array();

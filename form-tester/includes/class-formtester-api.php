@@ -124,7 +124,12 @@ final class FormTester_API {
 				$forms[]         = $form;
 			}
 		}
-		return new WP_REST_Response( array( 'forms' => $forms ) );
+		return new WP_REST_Response(
+			array(
+				'forms'     => $forms,
+				'site_urls' => FormTester_Pages::site_urls(),
+			)
+		);
 	}
 
 	/**

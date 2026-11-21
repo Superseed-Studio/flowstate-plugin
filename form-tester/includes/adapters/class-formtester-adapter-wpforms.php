@@ -46,6 +46,7 @@ class FormTester_Adapter_WPForms extends FormTester_Adapter {
 				'title'      => (string) $post->post_title,
 				'selector'   => '#wpforms-form-' . $post->ID,
 				'page_count' => self::page_count( (string) $post->post_content ),
+				'html_marker' => sprintf( 'id=["\']wpforms-form-%s["\']', $post->ID ),
 			);
 		}
 		return $forms;

@@ -49,6 +49,7 @@ class FormTester_Adapter_GravityForms extends FormTester_Adapter {
 				'title'      => (string) $form['title'],
 				'selector'   => '#gform_' . $id,
 				'page_count' => $pages,
+				'html_marker' => sprintf( 'id=["\']gform_%s["\']', $id ),
 			);
 		}
 		return $forms;
