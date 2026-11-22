@@ -19,6 +19,7 @@ final class FormTester_Store {
 	const TYPE_MAIL_FAIL  = 'email_failed';
 	const TYPE_ORDER      = 'order';
 	const TYPE_ERROR      = 'error';
+	const TYPE_USER       = 'user';
 
 	/**
 	 * Largest payload stored per event, in bytes.

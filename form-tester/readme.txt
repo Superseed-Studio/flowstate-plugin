@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.9
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,11 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.2.0 =
+* WooCommerce checks: the add-to-cart button on real product pages, checkout health (total, line items, shipping, tax, customer and admin emails), a test coupon and customer registration.
+* The test coupon (`formtester-test`, 10% off) is virtual: it only exists for signed test requests and leaves nothing behind.
+* Customer accounts created during a test are tagged and deleted afterwards.
 
 = 0.1.9 =
 * New "Connect to Form Tester" button: confirm in the dashboard and the site connects itself (no connection key to copy). Pasting a key still works under "Connect manually".

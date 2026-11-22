@@ -17,6 +17,17 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 	const GATEWAY_ID = 'formtester';
 
 	/**
+	 * Code of the virtual test coupon. It has no database row and exists only for signed
+	 * test requests, so real customers can never use it and there is nothing to clean up.
+	 */
+	const COUPON_CODE = 'formtester-test';
+
+	/**
+	 * Percentage the test coupon takes off. (Not 100%: a zero-total order skips the payment step.)
+	 */
+	const COUPON_PERCENT = 10;
+
+	/**
 	 * Orders already recorded in this request.
 	 *
 	 * @var array<int,bool>
@@ -57,6 +68,49 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 		add_action( 'woocommerce_checkout_order_created', array( $this, 'on_order_created' ) );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'on_order_created' ) );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'on_status_changed' ), 10, 4 );
+		add_filter( 'woocommerce_get_shop_coupon_data', array( $this, 'virtual_coupon' ), 10, 2 );
+		add_action( 'user_register', array( $this, 'on_user_registered' ) );
+	}
+
+	/**
+	 * Supplies the virtual test coupon (signed test requests only).
+	 *
+	 * @param mixed  $data   Existing coupon data (false when the code is unknown).
+	 * @param string $code   Coupon code being looked up.
+	 */
+	public function virtual_coupon( $data, $code ) {
+		if ( ! FormTester_Context::is_test() || strtolower( (string) $code ) !== self::COUPON_CODE ) {
+			return $data;
+		}
+		return array(
+			'discount_type' => 'percent',
+			'amount'        => self::COUPON_PERCENT,
+			'individual_use' => false,
+			'description'   => 'Form Tester test coupon',
+		);
+	}
+
+	/**
+	 * Tags accounts created during a test (My Account registration, checkout account creation)
+	 * so they can be deleted afterwards.
+	 *
+	 * @param int $user_id New user ID.
+	 */
+	public function on_user_registered( $user_id ): void {
+		$user = get_userdata( (int) $user_id );
+		if ( ! $user ) {
+			return;
+		}
+		update_user_meta( (int) $user_id, self::META_KEY, FormTester_Context::test_id() );
+		FormTester_Store::record(
+			FormTester_Store::TYPE_USER,
+			$this->id(),
+			array(
+				'user_id' => (int) $user_id,
+				'roles'   => array_values( $user->roles ),
+				'email'   => $user->user_email,
+			)
+		);
 	}
 
 	/**
@@ -184,15 +238,67 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 					array_map(
 						static function ( $item ) {
 							return array(
-								'name' => $item->get_name(),
-								'qty'  => $item->get_quantity(),
+								'name'  => $item->get_name(),
+								'qty'   => $item->get_quantity(),
+								'total' => (string) $item->get_total(),
 							);
 						},
 						$order->get_items()
 					)
 				),
+				// Checkout health: what was charged for shipping and tax, and who should get the emails.
+				'needs_shipping' => $this->needs_shipping( $order ),
+				'shipping_lines' => array_values(
+					array_map(
+						static function ( $line ) {
+							return array(
+								'method' => $line->get_method_title(),
+								'total'  => (string) $line->get_total(),
+							);
+						},
+						$order->get_items( 'shipping' )
+					)
+				),
+				'shipping_total' => (string) $order->get_shipping_total(),
+				'tax_enabled'    => wc_tax_enabled(),
+				'tax_total'      => (string) $order->get_total_tax(),
+				'discount_total' => (string) $order->get_discount_total(),
+				'coupons'        => array_values( $order->get_coupon_codes() ),
+				'billing_email'  => $order->get_billing_email(),
+				'admin_email'    => $this->admin_recipient(),
 			)
 		);
+	}
+
+	/**
+	 * Whether anything in the order is a physical product that should have been shipped. (Not
+	 * WC_Order::needs_shipping_address(): that is false when no shipping method was offered,
+	 * which is exactly the failure to catch.)
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	private function needs_shipping( WC_Order $order ): bool {
+		if ( ! wc_shipping_enabled() ) {
+			return false;
+		}
+		foreach ( $order->get_items() as $item ) {
+			$product = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : null;
+			if ( $product && $product->needs_shipping() ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Where WooCommerce sends the "new order" email.
+	 */
+	private function admin_recipient(): string {
+		$emails = function_exists( 'WC' ) && WC()->mailer() ? WC()->mailer()->get_emails() : array();
+		if ( isset( $emails['WC_Email_New_Order'] ) ) {
+			return (string) $emails['WC_Email_New_Order']->get_recipient();
+		}
+		return (string) get_option( 'admin_email' );
 	}
 
 	/**
@@ -211,6 +317,17 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 		);
 
 		$removed = 0;
+
+		// Accounts created during the test (only ones tagged by this plugin).
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		foreach ( $events as $event ) {
+			$user_id = (int) ( $event['payload']['user_id'] ?? 0 );
+			if ( $user_id > 0 && '' !== (string) get_user_meta( $user_id, self::META_KEY, true ) ) {
+				wp_delete_user( $user_id );
+				++$removed;
+			}
+		}
+
 		foreach ( $ids as $id ) {
 			$order = wc_get_order( $id );
 			if ( $order instanceof WC_Order && self::is_test_order( $order ) ) {
@@ -219,6 +336,31 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 			}
 		}
 		return $removed;
+	}
+
+	/**
+	 * First purchasable variable product with an in-stock variation, if any.
+	 *
+	 * @return array{id:int,name:string,url:string}|null
+	 */
+	private function variable_product(): ?array {
+		$candidates = wc_get_products(
+			array(
+				'status' => 'publish',
+				'type'   => 'variable',
+				'limit'  => 10,
+			)
+		);
+		foreach ( $candidates as $candidate ) {
+			if ( $candidate->is_visible() && $candidate->is_in_stock() && $candidate->get_available_variations() ) {
+				return array(
+					'id'   => $candidate->get_id(),
+					'name' => $candidate->get_name(),
+					'url'  => $candidate->get_permalink(),
+				);
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -251,6 +393,12 @@ class FormTester_Adapter_WooCommerce extends FormTester_Adapter {
 		}
 
 		return array(
+			'variable_product' => $this->variable_product(),
+			'tax_enabled'      => wc_tax_enabled(),
+			'coupons_enabled'  => wc_coupons_enabled(),
+			'coupon_code'      => wc_coupons_enabled() ? self::COUPON_CODE : null,
+			'registration'     => 'yes' === get_option( 'woocommerce_enable_myaccount_registration', 'no' ),
+			'account_url'      => wc_get_page_permalink( 'myaccount' ),
 			'version'        => defined( 'WC_VERSION' ) ? WC_VERSION : '',
 			'checkout_url'   => wc_get_checkout_url(),
 			'cart_url'       => wc_get_cart_url(),
