@@ -25,9 +25,9 @@ final class FlowState_Settings {
 	 * (wp-config.php) or the flowstate_service_url filter, e.g. for a local dev service.
 	 */
 	public static function service_url(): string {
-		$url = defined( 'FLOWSTATE_SERVICE_URL' ) ? (string) FLOWSTATE_SERVICE_URL : 'https://form-tester.yellow-meadow-cb6b.workers.dev';
+		$url = defined( 'FLOWSTATE_SERVICE_URL' ) ? (string) FLOWSTATE_SERVICE_URL : 'https://connect.flowstatepro.app';
 		$url = (string) apply_filters( 'flowstate_service_url', $url );
-		return untrailingslashit( self::is_http_url( $url ) ? $url : 'https://form-tester.yellow-meadow-cb6b.workers.dev' );
+		return untrailingslashit( self::is_http_url( $url ) ? $url : 'https://connect.flowstatepro.app' );
 	}
 
 	/**
