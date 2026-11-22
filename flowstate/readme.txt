@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,10 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.3.3 =
+* The settings page now has Connect, Settings and Logs tabs.
+* Activating the plugin opens the Connect tab.
 
 = 0.3.2 =
 * Updates now come from the FlowState Pro service, so sites need no GitHub token in wp-config.php. Advanced setups can still read GitHub directly with FLOWSTATE_UPDATE_REPO or FLOWSTATE_GITHUB_TOKEN.

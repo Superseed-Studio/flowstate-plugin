@@ -19,6 +19,7 @@ final class FlowState_Settings {
 
 	const TRANSIENT_CONNECT_STATE = 'flowstate_connect_state';
 	const TRANSIENT_CONNECT_ERROR = 'flowstate_connect_error';
+	const TRANSIENT_ACTIVATED     = 'flowstate_activated';
 
 	/**
 	 * Where the hosted service lives. Override with the FLOWSTATE_SERVICE_URL constant

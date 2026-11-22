@@ -67,6 +67,7 @@ final class FlowState_Plugin {
 	 */
 	public static function activate(): void {
 		FlowState_Store::install();
+		set_transient( FlowState_Settings::TRANSIENT_ACTIVATED, 1, MINUTE_IN_SECONDS ); // Sends the admin to the Connect tab.
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + 300, 'hourly', self::CRON_HOOK );
 		}

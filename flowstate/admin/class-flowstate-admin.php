@@ -23,8 +23,47 @@ final class FlowState_Admin {
 		add_action( 'admin_post_flowstate_check_updates', array( __CLASS__, 'check_updates' ) );
 		add_action( 'admin_post_flowstate_connect_start', array( __CLASS__, 'connect_start' ) );
 		add_action( 'admin_init', array( __CLASS__, 'connect_return' ) );
+		add_action( 'admin_init', array( __CLASS__, 'activation_redirect' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FLOWSTATE_FILE ), array( __CLASS__, 'action_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+	}
+
+	const TABS = array( 'connect', 'settings', 'logs' );
+
+	/**
+	 * Tab to show: ?tab=connect|settings|logs, Connect by default.
+	 */
+	private static function current_tab(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'connect';
+		return in_array( $tab, self::TABS, true ) ? $tab : 'connect';
+	}
+
+	/**
+	 * URL of one tab.
+	 *
+	 * @param string $tab  Tab.
+	 * @param array  $args Extra query args.
+	 */
+	private static function tab_url( string $tab, array $args = array() ): string {
+		return add_query_arg( array_merge( array( 'page' => self::SLUG, 'tab' => $tab ), $args ), admin_url( 'options-general.php' ) );
+	}
+
+	/**
+	 * First screen after activating the plugin: the Connect tab. Skipped when several plugins are
+	 * activated at once, as WordPress does for its own redirect.
+	 */
+	public static function activation_redirect(): void {
+		if ( ! get_transient( FlowState_Settings::TRANSIENT_ACTIVATED ) ) {
+			return;
+		}
+		delete_transient( FlowState_Settings::TRANSIENT_ACTIVATED );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads WordPress's own flag.
+		if ( isset( $_GET['activate-multi'] ) || wp_doing_ajax() || is_network_admin() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		wp_safe_redirect( self::tab_url( 'connect' ) );
+		exit;
 	}
 
 	/**
@@ -63,7 +102,7 @@ final class FlowState_Admin {
 		wp_update_plugins();
 
 		$return_to = isset( $_GET['return_to'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['return_to'] ) ) ) : 'plugins.php';
-		$allowed   = array( 'plugins.php', 'options-general.php?page=' . self::SLUG );
+		$allowed   = array( 'plugins.php', 'options-general.php?page=' . self::SLUG . '&tab=settings' );
 		wp_safe_redirect( admin_url( in_array( $return_to, $allowed, true ) ? $return_to : 'plugins.php' ) );
 		exit;
 	}
@@ -81,7 +120,7 @@ final class FlowState_Admin {
 	 * @param array $links Links.
 	 */
 	public static function action_links( $links ) {
-		array_unshift( $links, '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::SLUG ) ) . '">' . esc_html__( 'Settings', 'flowstate' ) . '</a>' );
+		array_unshift( $links, '<a href="' . esc_url( self::tab_url( 'settings' ) ) . '">' . esc_html__( 'Settings', 'flowstate' ) . '</a>' );
 		return $links;
 	}
 
@@ -109,7 +148,7 @@ final class FlowState_Admin {
 			array(
 				'site_url'  => apply_filters( 'flowstate_site_url', home_url() ),
 				'site_name' => wp_strip_all_tags( get_bloginfo( 'name' ) ),
-				'return'    => self::settings_url(),
+				'return'    => self::tab_url( 'connect' ),
 				'state'     => $state,
 			),
 			FlowState_Settings::service_url() . '/connect'
@@ -172,7 +211,7 @@ final class FlowState_Admin {
 		}
 
 		// Redirect so the code and state leave the address bar.
-		wp_safe_redirect( add_query_arg( array( 'page' => self::SLUG, 'flowstate_notice' => $notice ), admin_url( 'options-general.php' ) ) );
+		wp_safe_redirect( self::tab_url( 'connect', array( 'flowstate_notice' => $notice ) ) );
 		exit;
 	}
 
@@ -186,6 +225,7 @@ final class FlowState_Admin {
 		check_admin_referer( 'flowstate_save' );
 
 		$notice = 'saved';
+		$tab    = isset( $_POST['tab'] ) && in_array( sanitize_key( wp_unslash( $_POST['tab'] ) ), self::TABS, true ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : 'settings';
 		$action = isset( $_POST['flowstate_action'] ) ? sanitize_key( wp_unslash( $_POST['flowstate_action'] ) ) : 'save';
 
 		if ( 'disconnect' === $action ) {
@@ -199,6 +239,7 @@ final class FlowState_Admin {
 				$notice = is_wp_error( $result ) ? 'badkey' : 'connected';
 			}
 
+			if ( 'settings' === $tab ) {
 			$mode = isset( $_POST['mail_mode'] ) ? sanitize_key( wp_unslash( $_POST['mail_mode'] ) ) : FlowState_Settings::MAIL_CAPTURE;
 			update_option( FlowState_Settings::OPT_MAIL_MODE, FlowState_Settings::MAIL_REDIRECT === $mode ? $mode : FlowState_Settings::MAIL_CAPTURE, false );
 
@@ -212,30 +253,36 @@ final class FlowState_Admin {
 				update_option( FlowState_Security::OPT_ENABLED, $allowlist, false );
 				FlowState_Security::sync();
 			}
+			}
 		}
 
-		wp_safe_redirect( add_query_arg( array( 'page' => self::SLUG, 'flowstate_notice' => $notice ), admin_url( 'options-general.php' ) ) );
+		wp_safe_redirect( self::tab_url( $tab, array( 'flowstate_notice' => $notice ) ) );
 		exit;
 	}
 
 	/**
-	 * Renders the settings page.
+	 * Renders the page: a header, notices and the current tab.
 	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
+		$tab     = self::current_tab();
 		$conn    = FlowState_Settings::connection();
-		$mode    = FlowState_Settings::mail_mode();
 		$notices = array(
-			'saved'        => array( 'success', __( 'Settings saved.', 'flowstate' ) ),
-			'connected'    => array( 'success', __( 'Site connected.', 'flowstate' ) ),
-			'disconnected' => array( 'success', __( 'Site disconnected.', 'flowstate' ) ),
+			'saved'          => array( 'success', __( 'Settings saved.', 'flowstate' ) ),
+			'connected'      => array( 'success', __( 'Site connected.', 'flowstate' ) ),
+			'disconnected'   => array( 'success', __( 'Site disconnected.', 'flowstate' ) ),
 			'connected_auto' => array( 'success', __( 'Connected to FlowState.', 'flowstate' ) ),
 			'connect_state'  => array( 'error', __( 'The connect request expired or did not start from this site, so nothing was changed. Click Connect to FlowState to try again.', 'flowstate' ) ),
 			'connect_failed' => array( 'error', __( 'Could not finish connecting.', 'flowstate' ) ),
-			'badkey'       => array( 'error', __( 'That connection key is not valid. Copy it again from the FlowState dashboard.', 'flowstate' ) ),
+			'badkey'         => array( 'error', __( 'That connection key is not valid. Copy it again from the FlowState dashboard.', 'flowstate' ) ),
+		);
+		$labels  = array(
+			'connect'  => __( 'Connect', 'flowstate' ),
+			'settings' => __( 'Settings', 'flowstate' ),
+			'logs'     => __( 'Logs', 'flowstate' ),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
 		$notice = isset( $_GET['flowstate_notice'] ) ? sanitize_key( wp_unslash( $_GET['flowstate_notice'] ) ) : '';
@@ -243,8 +290,14 @@ final class FlowState_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'FlowState', 'flowstate' ); ?></h1>
 
+			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'FlowState sections', 'flowstate' ); ?>">
+				<?php foreach ( $labels as $id => $label ) : ?>
+					<a href="<?php echo esc_url( self::tab_url( $id ) ); ?>" class="nav-tab <?php echo $id === $tab ? 'nav-tab-active' : ''; ?>"<?php echo $id === $tab ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
+				<?php endforeach; ?>
+			</nav>
+
 			<?php if ( isset( $notices[ $notice ] ) ) : ?>
-				<div class="notice notice-<?php echo esc_attr( $notices[ $notice ][0] ); ?> is-dismissible"><p><?php echo esc_html( $notices[ $notice ][1] ); ?>
+				<div class="notice notice-<?php echo esc_attr( $notices[ $notice ][0] ); ?> is-dismissible" style="margin-top:15px"><p><?php echo esc_html( $notices[ $notice ][1] ); ?>
 					<?php
 					if ( 'connect_failed' === $notice ) {
 						$why = get_transient( FlowState_Settings::TRANSIENT_CONNECT_ERROR );
@@ -258,99 +311,141 @@ final class FlowState_Admin {
 				</p></div>
 			<?php endif; ?>
 
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="flowstate_save" />
-				<?php wp_nonce_field( 'flowstate_save' ); ?>
-
-				<h2><?php esc_html_e( 'Connection', 'flowstate' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Status', 'flowstate' ); ?></th>
-						<td>
-							<?php if ( $conn ) : ?>
-								<strong style="color:#008a20"><?php esc_html_e( 'Connected', 'flowstate' ); ?></strong>
-								<p class="description">
-									<?php
-									/* translators: 1: site ID, 2: date. */
-									printf( esc_html__( 'Site ID %1$s, connected %2$s.', 'flowstate' ), '<code>' . esc_html( $conn['site_id'] ) . '</code>', esc_html( wp_date( get_option( 'date_format' ), (int) $conn['connected_at'] ) ) );
-									?>
-								</p>
-								<p><button type="submit" name="flowstate_action" value="disconnect" class="button"><?php esc_html_e( 'Disconnect', 'flowstate' ); ?></button></p>
-							<?php else : ?>
-								<strong><?php esc_html_e( 'Not connected', 'flowstate' ); ?></strong>
-							<?php endif; ?>
-							<p>
-								<a class="button <?php echo $conn ? '' : 'button-primary'; ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' ) ); ?>"><?php echo $conn ? esc_html__( 'Reconnect to FlowState', 'flowstate' ) : esc_html__( 'Connect to FlowState', 'flowstate' ); ?></a>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Connect manually', 'flowstate' ); ?></th>
-						<td>
-							<details>
-								<summary><?php esc_html_e( 'Paste a connection key instead', 'flowstate' ); ?></summary>
-								<p><label for="connection_key" class="screen-reader-text"><?php esc_html_e( 'Connection key', 'flowstate' ); ?></label>
-								<textarea id="connection_key" name="connection_key" rows="3" class="large-text code" placeholder="<?php esc_attr_e( 'Paste the key from the FlowState dashboard', 'flowstate' ); ?>"></textarea></p>
-								<p class="description"><?php esc_html_e( 'Copy it from the site page in the FlowState dashboard, then press Save changes below.', 'flowstate' ); ?></p>
-							</details>
-						</td>
-					</tr>
-				</table>
-
-				<h2><?php esc_html_e( 'During tests', 'flowstate' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Emails', 'flowstate' ); ?></th>
-						<td>
-							<fieldset>
-								<label><input type="radio" name="mail_mode" value="capture" <?php checked( $mode, 'capture' ); ?> /> <?php esc_html_e( 'Capture: record test emails, send nothing', 'flowstate' ); ?></label><br />
-								<label><input type="radio" name="mail_mode" value="redirect" <?php checked( $mode, 'redirect' ); ?> /> <?php esc_html_e( 'Redirect: send test emails only to the test inbox below (checks real delivery)', 'flowstate' ); ?></label>
-							</fieldset>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="inbox"><?php esc_html_e( 'Test inbox', 'flowstate' ); ?></label></th>
-						<td>
-							<input id="inbox" name="inbox" type="text" class="regular-text code" value="<?php echo esc_attr( FlowState_Settings::inbox() ); ?>" placeholder="tests+{test_id}@example.com" />
-							<p class="description"><?php esc_html_e( 'Used in Redirect mode. {test_id} is replaced with the test run ID.', 'flowstate' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Integrations', 'flowstate' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="disable_integrations" value="1" <?php checked( FlowState_Settings::disable_integrations() ); ?> /> <?php esc_html_e( 'Skip CRM, newsletter and webhook feeds for test submissions', 'flowstate' ); ?></label>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Security plugins', 'flowstate' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="allowlist_ip" value="1" <?php checked( FlowState_Security::enabled() ); ?> /> <?php esc_html_e( 'Allowlist the FlowState test server in Wordfence, Solid Security, All-In-One Security and Defender', 'flowstate' ); ?></label>
-							<p class="description">
-								<?php
-								$ip = FlowState_Security::agent_ip();
-								if ( ! $ip ) {
-									esc_html_e( 'The test server IP is learned on the first test run.', 'flowstate' );
-								} else {
-									$where = FlowState_Security::applied_to();
-									/* translators: 1: IP address, 2: plugin names. */
-									printf( esc_html__( 'Test server: %1$s. Allowlisted in: %2$s.', 'flowstate' ), '<code>' . esc_html( $ip ) . '</code>', esc_html( $where ? implode( ', ', $where ) : __( 'no security plugins found', 'flowstate' ) ) );
-								}
-								?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<?php submit_button(); ?>
-			</form>
-
-			<h2><?php esc_html_e( 'Updates', 'flowstate' ); ?></h2>
-			<?php self::render_update_status(); ?>
-
-			<h2><?php esc_html_e( 'Recent test activity', 'flowstate' ); ?></h2>
-			<?php self::render_events(); ?>
+			<?php
+			if ( 'settings' === $tab ) {
+				self::render_settings_tab();
+			} elseif ( 'logs' === $tab ) {
+				self::render_logs_tab();
+			} else {
+				self::render_connect_tab( $conn );
+			}
+			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Connect tab: status, connect/disconnect and manual key.
+	 *
+	 * @param array|null $conn Stored connection.
+	 */
+	private static function render_connect_tab( $conn ): void {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="flowstate_save" />
+			<input type="hidden" name="tab" value="connect" />
+			<?php wp_nonce_field( 'flowstate_save' ); ?>
+
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Status', 'flowstate' ); ?></th>
+					<td>
+						<?php if ( $conn ) : ?>
+							<strong style="color:#008a20"><?php esc_html_e( 'Connected', 'flowstate' ); ?></strong>
+							<p class="description">
+								<?php
+								/* translators: 1: site ID, 2: date. */
+								printf( esc_html__( 'Site ID %1$s, connected %2$s.', 'flowstate' ), '<code>' . esc_html( $conn['site_id'] ) . '</code>', esc_html( wp_date( get_option( 'date_format' ), (int) $conn['connected_at'] ) ) );
+								?>
+							</p>
+							<p><button type="submit" name="flowstate_action" value="disconnect" class="button"><?php esc_html_e( 'Disconnect', 'flowstate' ); ?></button></p>
+						<?php else : ?>
+							<strong><?php esc_html_e( 'Not connected', 'flowstate' ); ?></strong>
+							<p class="description"><?php esc_html_e( 'Connect this site to your FlowState account to schedule form and checkout tests.', 'flowstate' ); ?></p>
+						<?php endif; ?>
+						<p>
+							<a class="button <?php echo $conn ? '' : 'button-primary'; ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' ) ); ?>"><?php echo $conn ? esc_html__( 'Reconnect to FlowState', 'flowstate' ) : esc_html__( 'Connect to FlowState', 'flowstate' ); ?></a>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Connect manually', 'flowstate' ); ?></th>
+					<td>
+						<details>
+							<summary><?php esc_html_e( 'Paste a connection key instead', 'flowstate' ); ?></summary>
+							<p><label for="connection_key" class="screen-reader-text"><?php esc_html_e( 'Connection key', 'flowstate' ); ?></label>
+							<textarea id="connection_key" name="connection_key" rows="3" class="large-text code" placeholder="<?php esc_attr_e( 'Paste the key from the FlowState dashboard', 'flowstate' ); ?>"></textarea></p>
+							<p class="description"><?php esc_html_e( 'Copy it from the site page in the FlowState dashboard, then press Save key.', 'flowstate' ); ?></p>
+							<p><button type="submit" name="flowstate_action" value="save" class="button"><?php esc_html_e( 'Save key', 'flowstate' ); ?></button></p>
+						</details>
+					</td>
+				</tr>
+			</table>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Settings tab: test behaviour and updates.
+	 */
+	private static function render_settings_tab(): void {
+		$mode = FlowState_Settings::mail_mode();
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="flowstate_save" />
+			<input type="hidden" name="tab" value="settings" />
+			<?php wp_nonce_field( 'flowstate_save' ); ?>
+
+			<h2><?php esc_html_e( 'During tests', 'flowstate' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Emails', 'flowstate' ); ?></th>
+					<td>
+						<fieldset>
+							<label><input type="radio" name="mail_mode" value="capture" <?php checked( $mode, 'capture' ); ?> /> <?php esc_html_e( 'Capture: record test emails, send nothing', 'flowstate' ); ?></label><br />
+							<label><input type="radio" name="mail_mode" value="redirect" <?php checked( $mode, 'redirect' ); ?> /> <?php esc_html_e( 'Redirect: send test emails only to the test inbox below (checks real delivery)', 'flowstate' ); ?></label>
+						</fieldset>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="inbox"><?php esc_html_e( 'Test inbox', 'flowstate' ); ?></label></th>
+					<td>
+						<input id="inbox" name="inbox" type="text" class="regular-text code" value="<?php echo esc_attr( FlowState_Settings::inbox() ); ?>" placeholder="tests+{test_id}@example.com" />
+						<p class="description"><?php esc_html_e( 'Used in Redirect mode. {test_id} is replaced with the test run ID.', 'flowstate' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Integrations', 'flowstate' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="disable_integrations" value="1" <?php checked( FlowState_Settings::disable_integrations() ); ?> /> <?php esc_html_e( 'Skip CRM, newsletter and webhook feeds for test submissions', 'flowstate' ); ?></label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Security plugins', 'flowstate' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="allowlist_ip" value="1" <?php checked( FlowState_Security::enabled() ); ?> /> <?php esc_html_e( 'Allowlist the FlowState test server in Wordfence, Solid Security, All-In-One Security and Defender', 'flowstate' ); ?></label>
+						<p class="description">
+							<?php
+							$ip = FlowState_Security::agent_ip();
+							if ( ! $ip ) {
+								esc_html_e( 'The test server IP is learned on the first test run.', 'flowstate' );
+							} else {
+								$where = FlowState_Security::applied_to();
+								/* translators: 1: IP address, 2: plugin names. */
+								printf( esc_html__( 'Test server: %1$s. Allowlisted in: %2$s.', 'flowstate' ), '<code>' . esc_html( $ip ) . '</code>', esc_html( $where ? implode( ', ', $where ) : __( 'no security plugins found', 'flowstate' ) ) );
+							}
+							?>
+						</p>
+					</td>
+				</tr>
+			</table>
+
+			<?php submit_button(); ?>
+		</form>
+
+		<h2><?php esc_html_e( 'Updates', 'flowstate' ); ?></h2>
+		<?php self::render_update_status(); ?>
+		<?php
+	}
+
+	/**
+	 * Logs tab: recent test activity.
+	 */
+	private static function render_logs_tab(): void {
+		?>
+		<h2><?php esc_html_e( 'Recent test activity', 'flowstate' ); ?></h2>
+		<?php
+		self::render_events();
 	}
 
 	/**
@@ -390,7 +485,7 @@ final class FlowState_Admin {
 						}
 						?>
 					</p>
-					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'options-general.php?page=' . self::SLUG ) ); ?>"><?php esc_html_e( 'Check for updates', 'flowstate' ); ?></a></p>
+					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'options-general.php?page=' . self::SLUG . '&tab=settings' ) ); ?>"><?php esc_html_e( 'Check for updates', 'flowstate' ); ?></a></p>
 				</td>
 			</tr>
 		</table>
