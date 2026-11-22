@@ -68,6 +68,12 @@ class FormTester_Adapter_GravityForms extends FormTester_Adapter {
 	 * {@inheritDoc}
 	 */
 	public function register_test_hooks(): void {
+		// Remove captcha fields before render and validation: invisible reCAPTCHA holds the
+		// submit until Google answers, which can time out for automated browsers.
+		foreach ( array( 'gform_pre_render', 'gform_pre_validation', 'gform_pre_submission_filter' ) as $hook ) {
+			add_filter( $hook, array( $this, 'remove_captcha_fields' ), PHP_INT_MAX );
+		}
+		add_filter( 'gform_pre_validation', array( $this, 'unhook_recaptcha_addon' ), 1 );
 		add_filter( 'gform_entry_is_spam', '__return_false', PHP_INT_MAX );
 		add_filter( 'gform_field_validation', array( $this, 'skip_captcha_validation' ), PHP_INT_MAX, 4 );
 
@@ -80,6 +86,41 @@ class FormTester_Adapter_GravityForms extends FormTester_Adapter {
 		}
 
 		add_action( 'gform_after_submission', array( $this, 'on_submit' ), PHP_INT_MAX, 2 );
+	}
+
+	/**
+	 * Drops captcha fields from the form for this request.
+	 *
+	 * @param array $form Form.
+	 */
+	public function remove_captcha_fields( $form ) {
+		if ( is_array( $form ) && ! empty( $form['fields'] ) && is_array( $form['fields'] ) ) {
+			$form['fields'] = array_values(
+				array_filter(
+					$form['fields'],
+					static function ( $field ) {
+						return ! ( is_object( $field ) && in_array( $field->type, self::CAPTCHA_TYPES, true ) );
+					}
+				)
+			);
+		}
+		return $form;
+	}
+
+	/**
+	 * Detaches the Gravity Forms reCAPTCHA Add-On (v3) checks for this request.
+	 *
+	 * @param array $form Form.
+	 */
+	public function unhook_recaptcha_addon( $form ) {
+		if ( class_exists( 'GF_RECAPTCHA' ) && is_callable( array( 'GF_RECAPTCHA', 'get_instance' ) ) ) {
+			$addon = GF_RECAPTCHA::get_instance();
+			if ( is_object( $addon ) ) {
+				remove_filter( 'gform_validation', array( $addon, 'validate_submission' ), 10 );
+				remove_filter( 'gform_entry_is_spam', array( $addon, 'check_for_spam_entry' ), 10 );
+			}
+		}
+		return $form;
 	}
 
 	/**

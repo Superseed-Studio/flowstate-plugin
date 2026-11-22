@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Form Tester
  * Description:       Lets the Form Tester service run signed, automated tests of your forms and checkout without leaving test data behind.
- * Version:           0.1.7
+ * Version:           0.1.8
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            Form Tester
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FORMTESTER_VERSION', '0.1.7' );
+define( 'FORMTESTER_VERSION', '0.1.8' );
 define( 'FORMTESTER_FILE', __FILE__ );
 define( 'FORMTESTER_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FORMTESTER_URL', plugin_dir_url( __FILE__ ) );
