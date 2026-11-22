@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.8
+Stable tag: 0.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,14 +34,18 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 == Installation ==
 
 1. Install and activate the plugin.
-2. In the Form Tester dashboard, add your site and copy its connection key.
-3. Paste the key in Settings → Form Tester and save.
+2. Go to Settings → Form Tester and click **Connect to Form Tester**. Sign in, confirm the site, and you are sent back connected. No key to copy.
+3. Prefer to paste a key? Open "Connect manually", paste the connection key from the site page in the dashboard, and save.
 
 == Data shared ==
 
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.1.9 =
+* New "Connect to Form Tester" button: confirm in the dashboard and the site connects itself (no connection key to copy). Pasting a key still works under "Connect manually".
+* The connect step is protected by a random state value and a single-use code that expires after 10 minutes; the connection key itself never appears in a URL.
 
 = 0.1.8 =
 * Gravity Forms: captcha fields and the reCAPTCHA Add-On are removed for verified test requests, so invisible reCAPTCHA can't hold back test submissions.

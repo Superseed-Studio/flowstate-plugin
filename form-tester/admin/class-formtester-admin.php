@@ -21,6 +21,8 @@ final class FormTester_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_formtester_save', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_formtester_check_updates', array( __CLASS__, 'check_updates' ) );
+		add_action( 'admin_post_formtester_connect_start', array( __CLASS__, 'connect_start' ) );
+		add_action( 'admin_init', array( __CLASS__, 'connect_return' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FORMTESTER_FILE ), array( __CLASS__, 'action_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
 	}
@@ -84,6 +86,97 @@ final class FormTester_Admin {
 	}
 
 	/**
+	 * Settings page URL.
+	 */
+	private static function settings_url(): string {
+		return admin_url( 'options-general.php?page=' . self::SLUG );
+	}
+
+	/**
+	 * Step 1 of "Connect": remember a random state for 10 minutes and send the admin to the
+	 * service, which asks them to confirm and sends them back here with a one-time code.
+	 */
+	public static function connect_start(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'form-tester' ), 403 );
+		}
+		check_admin_referer( 'formtester_connect_start' );
+
+		$state = wp_generate_password( 32, false, false );
+		set_transient( FormTester_Settings::TRANSIENT_CONNECT_STATE, array( 'state' => $state, 'user' => get_current_user_id() ), 10 * MINUTE_IN_SECONDS );
+
+		$url = add_query_arg(
+			array(
+				'site_url'  => apply_filters( 'formtester_site_url', home_url() ),
+				'site_name' => wp_strip_all_tags( get_bloginfo( 'name' ) ),
+				'return'    => self::settings_url(),
+				'state'     => $state,
+			),
+			FormTester_Settings::service_url() . '/connect'
+		);
+		// The service is a fixed, trusted URL (not user input), so a plain redirect is intended.
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+		wp_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * Step 2: back from the service with ?formtester_code=…&state=…. The state must match the one
+	 * stored for this admin (this is what stops someone linking your site to their account), then
+	 * the code is swapped for the connection key server to server.
+	 */
+	public static function connect_return(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The state parameter is the CSRF check, below.
+		if ( ! isset( $_GET['page'], $_GET['formtester_code'] ) || self::SLUG !== sanitize_key( wp_unslash( $_GET['page'] ) ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$code  = sanitize_text_field( wp_unslash( (string) $_GET['formtester_code'] ) );
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['state'] ) ) : '';
+		// phpcs:enable
+		$stored = get_transient( FormTester_Settings::TRANSIENT_CONNECT_STATE );
+		delete_transient( FormTester_Settings::TRANSIENT_CONNECT_STATE ); // One try per state.
+
+		$notice = 'connect_state';
+		if ( is_array( $stored ) && '' !== $state && hash_equals( (string) $stored['state'], $state ) && (int) $stored['user'] === get_current_user_id() ) {
+			$notice = 'connect_failed';
+			$res    = wp_remote_post(
+				FormTester_Settings::service_url() . '/api/connect/exchange',
+				array(
+					'timeout' => 20,
+					'headers' => array( 'Content-Type' => 'application/json' ),
+					'body'    => wp_json_encode(
+						array(
+							'code'     => $code,
+							'site_url' => apply_filters( 'formtester_site_url', home_url() ),
+						)
+					),
+				)
+			);
+			if ( is_wp_error( $res ) ) {
+				set_transient( FormTester_Settings::TRANSIENT_CONNECT_ERROR, $res->get_error_message(), MINUTE_IN_SECONDS );
+			} else {
+				$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+				if ( 200 === (int) wp_remote_retrieve_response_code( $res ) && is_array( $data ) && ! empty( $data['key'] ) ) {
+					$result = FormTester_Settings::connect( (string) $data['key'] );
+					if ( true === $result ) {
+						$notice = 'connected_auto';
+					} else {
+						set_transient( FormTester_Settings::TRANSIENT_CONNECT_ERROR, $result->get_error_message(), MINUTE_IN_SECONDS );
+					}
+				} else {
+					$message = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : sprintf( 'HTTP %d', (int) wp_remote_retrieve_response_code( $res ) );
+					set_transient( FormTester_Settings::TRANSIENT_CONNECT_ERROR, $message, MINUTE_IN_SECONDS );
+				}
+			}
+		}
+
+		// Redirect so the code and state leave the address bar.
+		wp_safe_redirect( add_query_arg( array( 'page' => self::SLUG, 'formtester_notice' => $notice ), admin_url( 'options-general.php' ) ) );
+		exit;
+	}
+
+	/**
 	 * Handles the settings form.
 	 */
 	public static function save(): void {
@@ -139,6 +232,9 @@ final class FormTester_Admin {
 			'saved'        => array( 'success', __( 'Settings saved.', 'form-tester' ) ),
 			'connected'    => array( 'success', __( 'Site connected.', 'form-tester' ) ),
 			'disconnected' => array( 'success', __( 'Site disconnected.', 'form-tester' ) ),
+			'connected_auto' => array( 'success', __( 'Connected to Form Tester.', 'form-tester' ) ),
+			'connect_state'  => array( 'error', __( 'The connect request expired or did not start from this site, so nothing was changed. Click Connect to Form Tester to try again.', 'form-tester' ) ),
+			'connect_failed' => array( 'error', __( 'Could not finish connecting.', 'form-tester' ) ),
 			'badkey'       => array( 'error', __( 'That connection key is not valid. Copy it again from the Form Tester dashboard.', 'form-tester' ) ),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
@@ -148,7 +244,18 @@ final class FormTester_Admin {
 			<h1><?php esc_html_e( 'Form Tester', 'form-tester' ); ?></h1>
 
 			<?php if ( isset( $notices[ $notice ] ) ) : ?>
-				<div class="notice notice-<?php echo esc_attr( $notices[ $notice ][0] ); ?> is-dismissible"><p><?php echo esc_html( $notices[ $notice ][1] ); ?></p></div>
+				<div class="notice notice-<?php echo esc_attr( $notices[ $notice ][0] ); ?> is-dismissible"><p><?php echo esc_html( $notices[ $notice ][1] ); ?>
+					<?php
+					if ( 'connect_failed' === $notice ) {
+						$why = get_transient( FormTester_Settings::TRANSIENT_CONNECT_ERROR );
+						delete_transient( FormTester_Settings::TRANSIENT_CONNECT_ERROR );
+						echo $why ? ' ' . esc_html( (string) $why ) : '';
+					}
+					if ( 'connected_auto' === $notice && $conn && ! empty( $conn['api_base'] ) ) {
+						echo ' <a class="button button-primary" href="' . esc_url( trailingslashit( $conn['api_base'] ) . 'sites/' . rawurlencode( $conn['site_id'] ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Find forms now', 'form-tester' ) . '</a>';
+					}
+					?>
+				</p></div>
 			<?php endif; ?>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -172,12 +279,20 @@ final class FormTester_Admin {
 							<?php else : ?>
 								<strong><?php esc_html_e( 'Not connected', 'form-tester' ); ?></strong>
 							<?php endif; ?>
+							<p>
+								<a class="button <?php echo $conn ? '' : 'button-primary'; ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=formtester_connect_start' ), 'formtester_connect_start' ) ); ?>"><?php echo $conn ? esc_html__( 'Reconnect to Form Tester', 'form-tester' ) : esc_html__( 'Connect to Form Tester', 'form-tester' ); ?></a>
+							</p>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="connection_key"><?php echo $conn ? esc_html__( 'Replace connection key', 'form-tester' ) : esc_html__( 'Connection key', 'form-tester' ); ?></label></th>
+						<th scope="row"><?php esc_html_e( 'Connect manually', 'form-tester' ); ?></th>
 						<td>
-							<textarea id="connection_key" name="connection_key" rows="3" class="large-text code" placeholder="<?php esc_attr_e( 'Paste the key from the Form Tester dashboard', 'form-tester' ); ?>"></textarea>
+							<details>
+								<summary><?php esc_html_e( 'Paste a connection key instead', 'form-tester' ); ?></summary>
+								<p><label for="connection_key" class="screen-reader-text"><?php esc_html_e( 'Connection key', 'form-tester' ); ?></label>
+								<textarea id="connection_key" name="connection_key" rows="3" class="large-text code" placeholder="<?php esc_attr_e( 'Paste the key from the Form Tester dashboard', 'form-tester' ); ?>"></textarea></p>
+								<p class="description"><?php esc_html_e( 'Copy it from the site page in the Form Tester dashboard, then press Save changes below.', 'form-tester' ); ?></p>
+							</details>
 						</td>
 					</tr>
 				</table>

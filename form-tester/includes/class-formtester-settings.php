@@ -17,6 +17,19 @@ final class FormTester_Settings {
 	const OPT_INBOX                = 'formtester_inbox';
 	const OPT_DISABLE_INTEGRATIONS = 'formtester_disable_integrations';
 
+	const TRANSIENT_CONNECT_STATE = 'formtester_connect_state';
+	const TRANSIENT_CONNECT_ERROR = 'formtester_connect_error';
+
+	/**
+	 * Where the hosted service lives. Override with the FORMTESTER_SERVICE_URL constant
+	 * (wp-config.php) or the formtester_service_url filter, e.g. for a local dev service.
+	 */
+	public static function service_url(): string {
+		$url = defined( 'FORMTESTER_SERVICE_URL' ) ? (string) FORMTESTER_SERVICE_URL : 'https://form-tester.yellow-meadow-cb6b.workers.dev';
+		$url = (string) apply_filters( 'formtester_service_url', $url );
+		return untrailingslashit( self::is_http_url( $url ) ? $url : 'https://form-tester.yellow-meadow-cb6b.workers.dev' );
+	}
+
 	/**
 	 * Mail is recorded and never sent.
 	 */
