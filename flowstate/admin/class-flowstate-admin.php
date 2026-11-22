@@ -379,10 +379,15 @@ final class FlowState_Admin {
 					<?php endif; ?>
 					<p class="description">
 						<?php
-						/* translators: %s: GitHub repository. */
-						printf( esc_html__( 'From GitHub repository %s.', 'flowstate' ), '<code>' . esc_html( FlowState_Updater::repo() ) . '</code>' );
-						echo ' ';
-						echo FlowState_Updater::has_token() ? esc_html__( 'Access token configured.', 'flowstate' ) : esc_html__( 'No access token (needed for a private repository).', 'flowstate' );
+						if ( FlowState_Updater::uses_service() ) {
+							/* translators: %s: service address. */
+							printf( esc_html__( 'From the FlowState Pro service (%s).', 'flowstate' ), '<code>' . esc_html( wp_parse_url( FlowState_Settings::service_url(), PHP_URL_HOST ) ) . '</code>' );
+						} else {
+							/* translators: %s: GitHub repository. */
+							printf( esc_html__( 'From GitHub repository %s.', 'flowstate' ), '<code>' . esc_html( FlowState_Updater::repo() ) . '</code>' );
+							echo ' ';
+							echo FlowState_Updater::has_token() ? esc_html__( 'Access token configured.', 'flowstate' ) : esc_html__( 'No access token (needed for a private repository).', 'flowstate' );
+						}
 						?>
 					</p>
 					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'options-general.php?page=' . self::SLUG ) ); ?>"><?php esc_html_e( 'Check for updates', 'flowstate' ); ?></a></p>

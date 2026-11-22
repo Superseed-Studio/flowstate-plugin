@@ -1,10 +1,12 @@
 <?php
 /**
- * Self-updates from GitHub releases.
+ * Self-updates. By default the FlowState Pro service tells the site what the newest release
+ * is and where to download it, so nothing needs configuring on the site.
  *
- * Releases are tagged "plugin-vX.Y.Z" and carry a "flowstate.zip" asset
- * (built by .github/workflows/release-plugin.yml). For a private repository,
- * define a read-only token in wp-config.php:
+ * Advanced: define FLOWSTATE_UPDATE_REPO ("owner/name") or FLOWSTATE_GITHUB_TOKEN in wp-config.php
+ * to read GitHub releases directly instead. Releases are tagged "plugin-vX.Y.Z" and carry a
+ * "flowstate.zip" asset (built by .github/workflows/release-plugin.yml). For a private
+ * repository, define a read-only token:
  *
  *     define( 'FLOWSTATE_GITHUB_TOKEN', 'github_pat_...' );
  *
@@ -47,6 +49,19 @@ final class FlowState_Updater {
 		 * @param string $repo "owner/name".
 		 */
 		return (string) apply_filters( 'flowstate_update_repo', $repo );
+	}
+
+	/**
+	 * Whether updates come from the FlowState Pro service (the default) rather than GitHub directly.
+	 */
+	public static function uses_service(): bool {
+		$direct = defined( 'FLOWSTATE_UPDATE_REPO' ) || defined( 'FLOWSTATE_GITHUB_TOKEN' );
+		/**
+		 * Filters whether updates come from the FlowState Pro service.
+		 *
+		 * @param bool $service True unless a repository or token is configured.
+		 */
+		return (bool) apply_filters( 'flowstate_updates_from_service', ! $direct );
 	}
 
 	/**
@@ -115,6 +130,10 @@ final class FlowState_Updater {
 	 * @return array|WP_Error
 	 */
 	private static function fetch_release() {
+		if ( self::uses_service() ) {
+			return self::fetch_service_release();
+		}
+
 		$response = wp_remote_get(
 			'https://api.github.com/repos/' . self::repo() . '/releases?per_page=30',
 			array(
@@ -161,6 +180,48 @@ final class FlowState_Updater {
 		}
 
 		return new WP_Error( 'flowstate_update', 'No published plugin release found.' );
+	}
+
+	/**
+	 * Asks the FlowState Pro service for the newest release.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function fetch_service_release() {
+		$response = wp_remote_get(
+			FlowState_Settings::service_url() . '/api/plugin/latest',
+			array(
+				'headers' => array(
+					'Accept'     => 'application/json',
+					'User-Agent' => 'FlowState-Updater/' . FLOWSTATE_VERSION,
+				),
+				'timeout' => 15,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== $code || ! is_array( $data ) || empty( $data['version'] ) || empty( $data['download'] ) ) {
+			$why = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : sprintf( 'HTTP %d', $code );
+			return new WP_Error( 'flowstate_update', 'The FlowState service could not provide update information: ' . $why );
+		}
+		// Only follow a download address on the service itself.
+		if ( 0 !== strpos( (string) $data['download'], FlowState_Settings::service_url() . '/' ) ) {
+			return new WP_Error( 'flowstate_update', 'The FlowState service returned an unexpected download address.' );
+		}
+
+		return array(
+			'version'    => (string) $data['version'],
+			'tag'        => self::TAG_PREFIX . $data['version'],
+			'url'        => (string) ( $data['homepage'] ?? '' ),
+			'notes'      => (string) ( $data['notes'] ?? '' ),
+			'published'  => (string) ( $data['published'] ?? '' ),
+			'asset_api'  => (string) $data['download'],
+			'asset_size' => (int) ( $data['size'] ?? 0 ),
+		);
 	}
 
 	/**
