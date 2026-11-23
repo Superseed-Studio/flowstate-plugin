@@ -76,16 +76,19 @@ final class FlowState_Settings {
 			return new WP_Error( 'flowstate_bad_key', __( 'That connection key is not valid.', 'flowstate' ) );
 		}
 
+		$feed_key = (string) ( $data['feedKey'] ?? '' );
 		update_option(
 			self::OPT_CONNECTION,
 			array(
 				'site_id'      => $site_id,
 				'public_key'   => $public_key,
 				'api_base'     => esc_url_raw( $api_base ),
+				'feed_key'     => preg_match( '/^[a-f0-9]{64}$/', $feed_key ) ? $feed_key : '',
 				'connected_at' => time(),
 			),
 			false
 		);
+		delete_transient( 'flowstate_feed' );
 
 		return true;
 	}

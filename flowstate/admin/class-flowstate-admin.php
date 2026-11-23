@@ -24,19 +24,21 @@ final class FlowState_Admin {
 		add_action( 'admin_post_flowstate_connect_start', array( __CLASS__, 'connect_start' ) );
 		add_action( 'admin_init', array( __CLASS__, 'connect_return' ) );
 		add_action( 'admin_init', array( __CLASS__, 'activation_redirect' ) );
+		add_action( 'wp_ajax_flowstate_board', array( __CLASS__, 'ajax_board' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FLOWSTATE_FILE ), array( __CLASS__, 'action_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
 	}
 
-	const TABS = array( 'connect', 'settings', 'logs' );
+	const TABS = array( 'monitor', 'connect', 'settings', 'logs' );
 
 	/**
 	 * Tab to show: ?tab=connect|settings|logs, Connect by default.
 	 */
 	private static function current_tab(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'connect';
-		return in_array( $tab, self::TABS, true ) ? $tab : 'connect';
+		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$default = FlowState_Settings::connection() ? 'monitor' : 'connect';
+		return in_array( $tab, self::TABS, true ) ? $tab : $default;
 	}
 
 	/**
@@ -280,6 +282,7 @@ final class FlowState_Admin {
 			'badkey'         => array( 'error', __( 'That connection key is not valid. Copy it again from the FlowState dashboard.', 'flowstate' ) ),
 		);
 		$labels  = array(
+			'monitor'  => __( 'Monitor', 'flowstate' ),
 			'connect'  => __( 'Connect', 'flowstate' ),
 			'settings' => __( 'Settings', 'flowstate' ),
 			'logs'     => __( 'Logs', 'flowstate' ),
@@ -312,7 +315,9 @@ final class FlowState_Admin {
 			<?php endif; ?>
 
 			<?php
-			if ( 'settings' === $tab ) {
+			if ( 'monitor' === $tab ) {
+				self::render_monitor_tab();
+			} elseif ( 'settings' === $tab ) {
 				self::render_settings_tab();
 			} elseif ( 'logs' === $tab ) {
 				self::render_logs_tab();
@@ -322,6 +327,150 @@ final class FlowState_Admin {
 			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Monitor tab: the live board. The columns are filled by PHP the first time and refreshed by
+	 * a small script that asks admin-ajax for fresh markup every 15 seconds while the tab is visible.
+	 */
+	private static function render_monitor_tab(): void {
+		?>
+		<style>
+			.fs-board { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; align-items:start; margin-top:16px; }
+			@media (max-width:1100px) { .fs-board { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+			@media (max-width:600px) { .fs-board { grid-template-columns:1fr; } }
+			.fs-col { --tint:#8c8f94; border-radius:12px; padding:12px; min-height:120px; background:color-mix(in srgb, var(--tint) 10%, #fff); border:1px solid color-mix(in srgb, var(--tint) 35%, #dcdcde); }
+			.fs-col.queued { --tint:#8c8f94; } .fs-col.testing { --tint:#dba617; } .fs-col.passed { --tint:#00a32a; } .fs-col.attention { --tint:#d63638; }
+			.fs-col h2 { margin:0 0 10px 2px; font-size:14px; display:flex; align-items:center; gap:8px; }
+			.fs-col h2 .dot { width:8px; height:8px; border-radius:50%; background:var(--tint); } .fs-col h2 .n { margin-left:auto; font-weight:400; color:#646970; }
+			.fs-tile { background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:9px 11px; margin-bottom:8px; }
+			.fs-tile strong { display:block; } .fs-tile span { display:block; color:#646970; font-size:12px; margin-top:2px; word-break:break-word; }
+			.fs-col.testing .fs-tile { animation:fs-pulse 1.6s ease-in-out infinite; }
+			@keyframes fs-pulse { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--tint) 35%, transparent); } }
+			@media (prefers-reduced-motion:reduce) { .fs-col.testing .fs-tile { animation:none; } }
+			.fs-empty { color:#646970; margin:4px 2px; font-size:13px; }
+			.fs-status { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; background:#f0f0f1; color:#50575e; }
+			.fs-status.passed { background:#d1f0da; color:#00561a; } .fs-status.failed, .fs-status.error { background:#fcdada; color:#8a1f20; }
+			.fs-status.running { background:#fcf0c8; color:#6e4f00; } .fs-status.blocked, .fs-status.infra { background:#fcf0c8; color:#6e4f00; }
+		</style>
+		<p class="description" style="margin-top:12px"><?php esc_html_e( 'Where each test flow for this site is right now. Updates itself every 15 seconds.', 'flowstate' ); ?></p>
+		<div id="fs-monitor"><?php echo self::board_markup( FlowState_Feed::board() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in board_markup(). ?></div>
+		<script>
+		( function () {
+			var box = document.getElementById( 'fs-monitor' );
+			var url = <?php echo wp_json_encode( add_query_arg( array( 'action' => 'flowstate_board', '_wpnonce' => wp_create_nonce( 'flowstate_board' ) ), admin_url( 'admin-ajax.php' ) ) ); ?>;
+			function refresh() {
+				if ( document.hidden ) { return; }
+				fetch( url, { credentials: 'same-origin' } )
+					.then( function ( r ) { return r.ok ? r.text() : null; } )
+					.then( function ( t ) { if ( t ) { box.innerHTML = t; } } )
+					.catch( function () {} );
+			}
+			setInterval( refresh, 15000 );
+			document.addEventListener( 'visibilitychange', refresh );
+		}() );
+		</script>
+		<?php
+	}
+
+	/**
+	 * Admin-ajax: fresh board markup.
+	 */
+	public static function ajax_board(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( '', 403 );
+		}
+		check_ajax_referer( 'flowstate_board' );
+		header( 'Content-Type: text/html; charset=utf-8' );
+		echo self::board_markup( FlowState_Feed::board( true ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in board_markup().
+		wp_die();
+	}
+
+	/**
+	 * Time since an ISO date, e.g. "5 mins ago".
+	 *
+	 * @param string|null $iso Date.
+	 */
+	private static function ago( $iso ): string {
+		$t = $iso ? strtotime( (string) $iso ) : false;
+		/* translators: %s: time span such as "5 mins". */
+		return $t ? sprintf( __( '%s ago', 'flowstate' ), human_time_diff( $t ) ) : __( 'never', 'flowstate' );
+	}
+
+	/**
+	 * The four columns plus recent runs, or a message when the feed is not available.
+	 *
+	 * @param array|WP_Error $data Board data.
+	 */
+	private static function board_markup( $data ): string {
+		if ( is_wp_error( $data ) ) {
+			$out = '<div class="notice notice-warning inline"><p>' . esc_html( $data->get_error_message() );
+			if ( in_array( $data->get_error_code(), array( 'flowstate_no_feed_key', 'flowstate_feed_failed' ), true ) ) {
+				$out .= ' <a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' ) ) . '">' . esc_html__( 'Reconnect to FlowState', 'flowstate' ) . '</a>';
+			} elseif ( 'flowstate_not_connected' === $data->get_error_code() ) {
+				$out .= ' <a class="button button-primary" href="' . esc_url( self::tab_url( 'connect' ) ) . '">' . esc_html__( 'Connect', 'flowstate' ) . '</a>';
+			}
+			return $out . '</p></div>';
+		}
+
+		$titles = array(
+			'queued'    => __( 'Queued', 'flowstate' ),
+			'testing'   => __( 'Testing', 'flowstate' ),
+			'passed'    => __( 'Passed', 'flowstate' ),
+			'attention' => __( 'Needs attention', 'flowstate' ),
+		);
+		$out    = '<div class="fs-board">';
+		foreach ( $titles as $id => $title ) {
+			$cards = isset( $data['columns'][ $id ] ) && is_array( $data['columns'][ $id ] ) ? $data['columns'][ $id ] : array();
+			$out  .= '<section class="fs-col ' . esc_attr( $id ) . '" aria-label="' . esc_attr( $title ) . '"><h2><span class="dot"></span>' . esc_html( $title ) . '<span class="n">' . count( $cards ) . '</span></h2>';
+			if ( ! $cards ) {
+				$out .= '<p class="fs-empty">' . esc_html__( 'Nothing here.', 'flowstate' ) . '</p>';
+			}
+			foreach ( $cards as $card ) {
+				if ( 'queued' === $id ) {
+					$sub = (string) ( $card['schedule'] ?? '' );
+				} elseif ( 'testing' === $id ) {
+					/* translators: %s: time since start. */
+					$sub = sprintf( __( 'Started %s', 'flowstate' ), self::ago( $card['at'] ?? null ) );
+				} elseif ( 'passed' === $id ) {
+					$sub = self::ago( $card['at'] ?? null );
+				} else {
+					$sub = 'infra' === ( $card['status'] ?? '' ) ? __( 'Test server problem, not your site', 'flowstate' ) : ( ( $card['error'] ?? '' ) ?: __( 'Last run failed', 'flowstate' ) );
+				}
+				$out .= '<div class="fs-tile"><strong>' . esc_html( (string) ( $card['name'] ?? '' ) ) . '</strong><span>' . esc_html( (string) $sub ) . '</span></div>';
+			}
+			$out .= '</section>';
+		}
+		$out .= '</div>';
+
+		$notes = array();
+		if ( ! empty( $data['idle'] ) ) {
+			/* translators: %d: number of flows. */
+			$notes[] = sprintf( _n( '%d flow has not run yet.', '%d flows have not run yet.', (int) $data['idle'], 'flowstate' ), (int) $data['idle'] );
+		}
+		if ( ! empty( $data['paused'] ) ) {
+			/* translators: %d: number of flows. */
+			$notes[] = sprintf( _n( '%d flow is paused.', '%d flows are paused.', (int) $data['paused'], 'flowstate' ), (int) $data['paused'] );
+		}
+		if ( $notes ) {
+			$out .= '<p class="description">' . esc_html( implode( ' ', $notes ) ) . '</p>';
+		}
+
+		$runs = isset( $data['runs'] ) && is_array( $data['runs'] ) ? $data['runs'] : array();
+		$out .= '<h2>' . esc_html__( 'Recent runs', 'flowstate' ) . '</h2>';
+		if ( ! $runs ) {
+			return $out . '<p>' . esc_html__( 'No runs yet.', 'flowstate' ) . '</p>';
+		}
+		$out .= '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Status', 'flowstate' ) . '</th><th>' . esc_html__( 'Flow', 'flowstate' ) . '</th><th>' . esc_html__( 'Started', 'flowstate' ) . '</th><th>' . esc_html__( 'Took', 'flowstate' ) . '</th><th>' . esc_html__( 'Detail', 'flowstate' ) . '</th></tr></thead><tbody>';
+		foreach ( $runs as $run ) {
+			$ms   = isset( $run['duration_ms'] ) ? (int) $run['duration_ms'] : null;
+			$out .= '<tr><td><span class="fs-status ' . esc_attr( sanitize_html_class( (string) ( $run['status'] ?? '' ) ) ) . '">' . esc_html( 'infra' === ( $run['status'] ?? '' ) ? __( 'server issue', 'flowstate' ) : (string) ( $run['status'] ?? '' ) ) . '</span></td>'
+				. '<td>' . esc_html( (string) ( $run['flow_name'] ?? '' ) ) . '</td>'
+				. '<td>' . esc_html( self::ago( $run['started_at'] ?? null ) ) . '</td>'
+				. '<td>' . esc_html( null === $ms ? '' : ( $ms < 1000 ? $ms . ' ms' : round( $ms / 1000, 1 ) . ' s' ) ) . '</td>'
+				. '<td>' . esc_html( (string) ( $run['error'] ?? '' ) ) . '</td></tr>';
+		}
+		return $out . '</tbody></table>';
 	}
 
 	/**
