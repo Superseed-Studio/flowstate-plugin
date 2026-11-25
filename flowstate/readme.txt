@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.3.4
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,14 +34,28 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 == Installation ==
 
 1. Install and activate the plugin.
-2. Go to Settings → FlowState and click **Connect to FlowState**. Sign in, confirm the site, and you are sent back connected. No key to copy.
-3. Prefer to paste a key? Open "Connect manually", paste the connection key from the site page in the dashboard, and save.
+2. Click **Connect to FlowState** (on the Dashboard, the Plugins screen, or Settings → FlowState). A new tab opens: enter your email, click the link we send, confirm the site, and choose the form to test. No password and no key to copy.
+3. Prefer to paste a key? Open "Connect manually (with a connection key)", paste the key from the site page in the dashboard, and save.
+
+== External services ==
+
+This plugin connects your site to the FlowState Pro service (https://connect.flowstatepro.app), operated by FlowState (https://flowstatepro.app). Nothing is sent before an administrator clicks **Connect to FlowState** or saves a connection key.
+
+* When you click Connect, your browser opens the service with this site's address and name, so you can confirm the site. The plugin then exchanges a one-time code for the connection key (server to server).
+* After connecting, the plugin answers signed requests from the service during test runs, reads this site's test status for the Monitor tab, tells the service when plugins, themes or WordPress are updated, and checks the service for plugin updates.
+
+Terms: https://flowstatepro.app/terms · Privacy: https://flowstatepro.app/privacy
 
 == Data shared ==
 
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.4.0 =
+* Connect opens in a new tab and takes you straight on to choosing a form in the dashboard. Sign-in is by email link, with no password.
+* A "FlowState is installed" reminder on the Dashboard and Plugins screens until the site is connected (dismissible).
+* The Connect tab shows the connection status and your plan, for information. Nothing in the plugin is limited by plan.
 
 = 0.3.4 =
 * New Monitor tab: see which test flows are queued, running, passed or need attention, with recent runs, updating live. Sites connected before this need to reconnect once to turn it on.

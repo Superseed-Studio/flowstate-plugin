@@ -24,6 +24,8 @@ final class FlowState_Admin {
 		add_action( 'admin_post_flowstate_connect_start', array( __CLASS__, 'connect_start' ) );
 		add_action( 'admin_init', array( __CLASS__, 'connect_return' ) );
 		add_action( 'admin_init', array( __CLASS__, 'activation_redirect' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'connect_notice' ) );
+		add_action( 'admin_post_flowstate_dismiss_notice', array( __CLASS__, 'dismiss_notice' ) );
 		add_action( 'wp_ajax_flowstate_board', array( __CLASS__, 'ajax_board' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FLOWSTATE_FILE ), array( __CLASS__, 'action_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
@@ -65,6 +67,65 @@ final class FlowState_Admin {
 			return;
 		}
 		wp_safe_redirect( self::tab_url( 'connect' ) );
+		exit;
+	}
+
+	const META_NOTICE_DISMISSED = 'flowstate_connect_notice_dismissed';
+
+	/**
+	 * URL that starts the Connect handshake (opened in a new tab).
+	 */
+	private static function connect_start_url(): string {
+		return wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' );
+	}
+
+	/**
+	 * "FlowState is installed: Connect" box. Used as an admin notice and at the top of the Connect tab.
+	 *
+	 * @param bool $dismissible Show the dismiss link (admin notice only).
+	 */
+	private static function connect_box( bool $dismissible ): void {
+		?>
+		<div class="notice notice-info flowstate-connect-box" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 16px;border-left-color:#171717">
+			<div style="flex:1;min-width:240px">
+				<p style="margin:0;font-size:14px"><strong><?php esc_html_e( 'FlowState is installed', 'flowstate' ); ?></strong></p>
+				<p style="margin:4px 0 0"><?php esc_html_e( 'Connect it to start testing your forms. It takes about a minute.', 'flowstate' ); ?></p>
+			</div>
+			<p style="margin:0;display:flex;gap:12px;align-items:center">
+				<a class="button button-primary button-hero" style="min-height:44px" href="<?php echo esc_url( self::connect_start_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Connect to FlowState', 'flowstate' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'flowstate' ); ?></span></a>
+				<?php if ( $dismissible ) : ?>
+					<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_dismiss_notice' ), 'flowstate_dismiss_notice' ) ); ?>"><?php esc_html_e( 'Not now', 'flowstate' ); ?></a>
+				<?php endif; ?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Until the site is connected: a reminder on the Dashboard and Plugins screens (admins only,
+	 * dismissible per user). Nothing is sent anywhere until the admin clicks Connect.
+	 */
+	public static function connect_notice(): void {
+		if ( FlowState_Settings::connection() || ! current_user_can( 'manage_options' ) || get_user_meta( get_current_user_id(), self::META_NOTICE_DISMISSED, true ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
+			return;
+		}
+		self::connect_box( true );
+	}
+
+	/**
+	 * "Not now" on the reminder.
+	 */
+	public static function dismiss_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'flowstate' ), 403 );
+		}
+		check_admin_referer( 'flowstate_dismiss_notice' );
+		update_user_meta( get_current_user_id(), self::META_NOTICE_DISMISSED, 1 );
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url() );
 		exit;
 	}
 
@@ -201,7 +262,15 @@ final class FlowState_Admin {
 				if ( 200 === (int) wp_remote_retrieve_response_code( $res ) && is_array( $data ) && ! empty( $data['key'] ) ) {
 					$result = FlowState_Settings::connect( (string) $data['key'] );
 					if ( true === $result ) {
-						$notice = 'connected_auto';
+						$notice   = 'connected_auto';
+						$continue = self::continue_url();
+						if ( $continue ) {
+							// Carry on in the dashboard (choose a form, first test). The address comes from the
+							// signed connection key and must be on the service's own host.
+							// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+							wp_redirect( $continue );
+							exit;
+						}
 					} else {
 						set_transient( FlowState_Settings::TRANSIENT_CONNECT_ERROR, $result->get_error_message(), MINUTE_IN_SECONDS );
 					}
@@ -215,6 +284,23 @@ final class FlowState_Admin {
 		// Redirect so the code and state leave the address bar.
 		wp_safe_redirect( self::tab_url( 'connect', array( 'flowstate_notice' => $notice ) ) );
 		exit;
+	}
+
+	/**
+	 * Dashboard address to continue onboarding after connecting, or '' when the stored service
+	 * address isn't on the configured service host.
+	 */
+	private static function continue_url(): string {
+		$conn = FlowState_Settings::connection();
+		if ( ! $conn || empty( $conn['api_base'] ) || empty( $conn['site_id'] ) ) {
+			return '';
+		}
+		$api_host     = wp_parse_url( $conn['api_base'], PHP_URL_HOST );
+		$service_host = wp_parse_url( FlowState_Settings::service_url(), PHP_URL_HOST );
+		if ( ! $api_host || strtolower( (string) $api_host ) !== strtolower( (string) $service_host ) ) {
+			return '';
+		}
+		return trailingslashit( $conn['api_base'] ) . 'start/sites/' . rawurlencode( $conn['site_id'] );
 	}
 
 	/**
@@ -474,12 +560,24 @@ final class FlowState_Admin {
 	}
 
 	/**
-	 * Connect tab: status, connect/disconnect and manual key.
+	 * Connect tab: the Connect box until connected, then status, plan (information only) and the
+	 * manual connection-key fallback.
 	 *
 	 * @param array|null $conn Stored connection.
 	 */
 	private static function render_connect_tab( $conn ): void {
+		if ( ! $conn ) {
+			echo '<div style="margin-top:16px">';
+			self::connect_box( false );
+			echo '</div>';
+		}
+		$plan = null;
+		if ( $conn ) {
+			$feed = FlowState_Feed::board();
+			$plan = ! is_wp_error( $feed ) && ! empty( $feed['plan']['name'] ) ? $feed['plan'] : null;
+		}
 		?>
+		<h2><?php esc_html_e( 'Connection', 'flowstate' ); ?></h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="flowstate_save" />
 			<input type="hidden" name="tab" value="connect" />
@@ -490,28 +588,41 @@ final class FlowState_Admin {
 					<th scope="row"><?php esc_html_e( 'Status', 'flowstate' ); ?></th>
 					<td>
 						<?php if ( $conn ) : ?>
-							<strong style="color:#008a20"><?php esc_html_e( 'Connected', 'flowstate' ); ?></strong>
+							<span style="display:inline-block;padding:2px 9px;border-radius:6px;background:#E1F3E6;color:#14532D;font-weight:600"><?php esc_html_e( 'Connected', 'flowstate' ); ?></span>
 							<p class="description">
 								<?php
 								/* translators: 1: site ID, 2: date. */
 								printf( esc_html__( 'Site ID %1$s, connected %2$s.', 'flowstate' ), '<code>' . esc_html( $conn['site_id'] ) . '</code>', esc_html( wp_date( get_option( 'date_format' ), (int) $conn['connected_at'] ) ) );
 								?>
 							</p>
-							<p><button type="submit" name="flowstate_action" value="disconnect" class="button"><?php esc_html_e( 'Disconnect', 'flowstate' ); ?></button></p>
+							<p style="display:flex;gap:8px;flex-wrap:wrap">
+								<?php if ( ! empty( $conn['api_base'] ) && FlowState_Settings::is_http_url( $conn['api_base'] ) ) : ?>
+									<a class="button" href="<?php echo esc_url( trailingslashit( $conn['api_base'] ) . 'sites/' . rawurlencode( $conn['site_id'] ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open in FlowState', 'flowstate' ); ?></a>
+								<?php endif; ?>
+								<a class="button" href="<?php echo esc_url( self::connect_start_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Reconnect', 'flowstate' ); ?></a>
+								<button type="submit" name="flowstate_action" value="disconnect" class="button"><?php esc_html_e( 'Disconnect', 'flowstate' ); ?></button>
+							</p>
 						<?php else : ?>
-							<strong><?php esc_html_e( 'Not connected', 'flowstate' ); ?></strong>
-							<p class="description"><?php esc_html_e( 'Connect this site to your FlowState account to schedule form and checkout tests.', 'flowstate' ); ?></p>
+							<span style="display:inline-block;padding:2px 9px;border-radius:6px;background:#F6F5F4;color:rgba(0,0,0,.7);font-weight:600"><?php esc_html_e( 'Not connected', 'flowstate' ); ?></span>
 						<?php endif; ?>
-						<p>
-							<a class="button <?php echo $conn ? '' : 'button-primary'; ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' ) ); ?>"><?php echo $conn ? esc_html__( 'Reconnect to FlowState', 'flowstate' ) : esc_html__( 'Connect to FlowState', 'flowstate' ); ?></a>
-						</p>
 					</td>
 				</tr>
+				<?php if ( $plan ) : ?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Plan', 'flowstate' ); ?></th>
+						<td>
+							<strong><?php echo esc_html( (string) $plan['name'] ); ?></strong>
+							<?php if ( ! empty( $plan['summary'] ) ) : ?>
+								<p class="description"><?php echo esc_html( (string) $plan['summary'] ); ?>. <?php esc_html_e( 'Manage your plan in the FlowState dashboard.', 'flowstate' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endif; ?>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Connect manually', 'flowstate' ); ?></th>
 					<td>
 						<details>
-							<summary><?php esc_html_e( 'Paste a connection key instead', 'flowstate' ); ?></summary>
+							<summary><?php esc_html_e( 'Connect manually (with a connection key)', 'flowstate' ); ?></summary>
 							<p><label for="connection_key" class="screen-reader-text"><?php esc_html_e( 'Connection key', 'flowstate' ); ?></label>
 							<textarea id="connection_key" name="connection_key" rows="3" class="large-text code" placeholder="<?php esc_attr_e( 'Paste the key from the FlowState dashboard', 'flowstate' ); ?>"></textarea></p>
 							<p class="description"><?php esc_html_e( 'Copy it from the site page in the FlowState dashboard, then press Save key.', 'flowstate' ); ?></p>
