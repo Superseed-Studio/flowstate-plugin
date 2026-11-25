@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.1
+Stable tag: 0.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Terms: https://flowstatepro.app/terms · Privacy: https://flowstatepro.app/priva
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the names of active security plugins, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.4.2 =
+* The plugin's source repository moved to Superseed-Studio/flowstate. Updates keep coming through the FlowState service as before; only advanced direct-from-GitHub setups use the new default repository.
 
 = 0.4.1 =
 * Reports which security or firewall plugins are active, so a blocked test can name the likely cause.

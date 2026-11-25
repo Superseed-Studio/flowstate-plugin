@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class FlowState_Updater {
 
-	const DEFAULT_REPO = 'jefjonesdev/form-tester';
+	const DEFAULT_REPO = 'Superseed-Studio/flowstate';
 	const TAG_PREFIX   = 'plugin-v';
 	const ASSET_NAME   = 'flowstate.zip';
 	const SLUG         = 'flowstate';
