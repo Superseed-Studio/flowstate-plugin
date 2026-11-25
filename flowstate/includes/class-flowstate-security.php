@@ -133,6 +133,30 @@ final class FlowState_Security {
 	}
 
 	/**
+	 * Security and firewall plugins active on this site, by name. Reported to the service so a
+	 * blocked test can name the likely cause. Detection only: nothing is changed here.
+	 *
+	 * @return string[]
+	 */
+	public static function active_plugins(): array {
+		$checks = array(
+			'Wordfence'                 => defined( 'WORDFENCE_VERSION' ),
+			'Solid Security'            => defined( 'ITSEC_VERSION' ) || class_exists( 'ITSEC_Core' ),
+			'All-In-One Security'       => defined( 'AIO_WP_SECURITY_VERSION' ),
+			'Defender'                  => defined( 'DEFENDER_VERSION' ) || class_exists( 'WP_Defender\\Defender' ),
+			'Sucuri Security'           => defined( 'SUCURISCAN_INIT' ) || defined( 'SUCURISCAN' ),
+			'Shield Security'           => defined( 'ICWP_WPSF_FULL_PATH' ) || class_exists( 'ICWP_WPSF_Shield_Security' ),
+			'Jetpack Protect'           => defined( 'JETPACK_PROTECT_VERSION' ),
+			'NinjaFirewall'             => defined( 'NFW_ENGINE_VERSION' ),
+			'WP Cerber'                 => defined( 'CERBER_VER' ),
+			'BBQ Firewall'              => defined( 'BBQ_VERSION' ),
+			'MalCare'                   => defined( 'MCDATAPATH' ) || class_exists( 'MCWPAction' ),
+			'Cloudflare (WordPress plugin)' => defined( 'CLOUDFLARE_PLUGIN_DIR' ),
+		);
+		return array_keys( array_filter( $checks ) );
+	}
+
+	/**
 	 * Allowlist accessors per plugin.
 	 *
 	 * @return array<string,array{available:callable,get:callable,set:callable}>

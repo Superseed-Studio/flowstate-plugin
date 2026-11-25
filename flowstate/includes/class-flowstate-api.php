@@ -110,6 +110,7 @@ final class FlowState_API {
 			'mail_mode'      => FlowState_Settings::mail_mode(),
 			'last_update'    => FlowState_Updates::last(),
 			'allowlisted_in' => FlowState_Security::applied_to(),
+			'active_security_plugins' => FlowState_Security::active_plugins(),
 			'woocommerce'    => null,
 		);
 

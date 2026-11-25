@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,9 +48,12 @@ Terms: https://flowstatepro.app/terms · Privacy: https://flowstatepro.app/priva
 
 == Data shared ==
 
-When the service asks, the plugin reports: plugin, WordPress and PHP versions, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
+When the service asks, the plugin reports: plugin, WordPress and PHP versions, the names of active security plugins, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.4.1 =
+* Reports which security or firewall plugins are active, so a blocked test can name the likely cause.
 
 = 0.4.0 =
 * Connect opens in a new tab and takes you straight on to choosing a form in the dashboard. Sign-in is by email link, with no password.
