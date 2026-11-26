@@ -101,6 +101,7 @@ final class FlowState_Plugin {
 			'FlowState_Adapter_Formidable',
 			'FlowState_Adapter_EverestForms',
 			'FlowState_Adapter_WSForm',
+			'FlowState_Adapter_ElementorPro',
 			'FlowState_Adapter_WooCommerce',
 		);
 
