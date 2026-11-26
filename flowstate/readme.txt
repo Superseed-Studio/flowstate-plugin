@@ -39,12 +39,12 @@ Supported: Contact Form 7, Gravity Forms, WPForms, Forminator, Fluent Forms, Nin
 
 == External services ==
 
-This plugin connects your site to the FlowState Pro service (https://connect.flowstatepro.app), operated by FlowState (https://flowstatepro.app). Nothing is sent before an administrator clicks **Connect to FlowState** or saves a connection key.
+This plugin connects your site to the FlowState Pro service (https://connect.flowstatepro.app), operated by TidySite (Pty) Ltd (https://flowstatepro.app). Nothing is sent before an administrator clicks **Connect to FlowState** or saves a connection key.
 
 * When you click Connect, your browser opens the service with this site's address and name, so you can confirm the site. The plugin then exchanges a one-time code for the connection key (server to server).
 * After connecting, the plugin answers signed requests from the service during test runs, reads this site's test status for the Monitor tab, tells the service when plugins, themes or WordPress are updated, and checks the service for plugin updates.
 
-Terms: https://flowstatepro.app/terms · Privacy: https://flowstatepro.app/privacy
+Terms: https://flowstatepro.app/terms/ · Privacy: https://flowstatepro.app/privacy/
 
 == Data shared ==
 
