@@ -96,6 +96,10 @@ Data shared, when the service asks: plugin, WordPress and PHP versions, the name
 Terms: https://flowstatepro.app/terms/
 Privacy: https://flowstatepro.app/privacy/
 
+== Source code ==
+
+The plugin has no build step: the PHP, CSS and JavaScript in this plugin are the readable source. Development happens at https://github.com/Superseed-Studio/flowstate-plugin, where issues and pull requests are welcome.
+
 == Changelog ==
 
 = 0.5.0 =
