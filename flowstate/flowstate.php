@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FlowState
  * Description:       Lets the FlowState Pro service run signed, automated tests of your forms and checkout without leaving test data behind.
- * Version:           0.4.4
+ * Version:           0.5.0
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            FlowState
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FLOWSTATE_VERSION', '0.4.4' );
+define( 'FLOWSTATE_VERSION', '0.5.0' );
 define( 'FLOWSTATE_FILE', __FILE__ );
 define( 'FLOWSTATE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FLOWSTATE_URL', plugin_dir_url( __FILE__ ) );
@@ -49,6 +49,7 @@ require_once FLOWSTATE_DIR . 'includes/class-flowstate-plugin.php';
 
 if ( is_admin() ) {
 	require_once FLOWSTATE_DIR . 'admin/class-flowstate-admin.php';
+	require_once FLOWSTATE_DIR . 'admin/class-flowstate-onboarding.php';
 }
 
 register_activation_hook( __FILE__, array( 'FlowState_Plugin', 'activate' ) );

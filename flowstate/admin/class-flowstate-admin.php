@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Settings → FlowState.
+ * Top-level FlowState menu.
  */
 final class FlowState_Admin {
 
@@ -19,6 +19,7 @@ final class FlowState_Admin {
 	 */
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ) );
 		add_action( 'admin_post_flowstate_save', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_flowstate_check_updates', array( __CLASS__, 'check_updates' ) );
 		add_action( 'admin_post_flowstate_connect_start', array( __CLASS__, 'connect_start' ) );
@@ -49,12 +50,12 @@ final class FlowState_Admin {
 	 * @param string $tab  Tab.
 	 * @param array  $args Extra query args.
 	 */
-	private static function tab_url( string $tab, array $args = array() ): string {
-		return add_query_arg( array_merge( array( 'page' => self::SLUG, 'tab' => $tab ), $args ), admin_url( 'options-general.php' ) );
+	public static function tab_url( string $tab, array $args = array() ): string {
+		return add_query_arg( array_merge( array( 'page' => self::SLUG, 'tab' => $tab ), $args ), admin_url( 'admin.php' ) );
 	}
 
 	/**
-	 * First screen after activating the plugin: the Connect tab. Skipped when several plugins are
+	 * First screen after activating the plugin: the setup wizard (the Connect tab if setup was done or skipped). Skipped when several plugins are
 	 * activated at once, as WordPress does for its own redirect.
 	 */
 	public static function activation_redirect(): void {
@@ -66,7 +67,7 @@ final class FlowState_Admin {
 		if ( isset( $_GET['activate-multi'] ) || wp_doing_ajax() || is_network_admin() || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		wp_safe_redirect( self::tab_url( 'connect' ) );
+		wp_safe_redirect( FlowState_Settings::connection() || get_option( FlowState_Onboarding::OPT_DONE ) ? self::tab_url( FlowState_Settings::connection() ? 'monitor' : 'connect' ) : FlowState_Onboarding::url() );
 		exit;
 	}
 
@@ -75,8 +76,9 @@ final class FlowState_Admin {
 	/**
 	 * URL that starts the Connect handshake (opened in a new tab).
 	 */
-	private static function connect_start_url(): string {
-		return wp_nonce_url( admin_url( 'admin-post.php?action=flowstate_connect_start' ), 'flowstate_connect_start' );
+	public static function connect_start_url( bool $wizard = false ): string {
+		$url = admin_url( 'admin-post.php?action=flowstate_connect_start' . ( $wizard ? '&wizard=1' : '' ) );
+		return wp_nonce_url( $url, 'flowstate_connect_start' );
 	}
 
 	/**
@@ -87,7 +89,6 @@ final class FlowState_Admin {
 	private static function connect_box( bool $dismissible ): void {
 		?>
 		<div class="notice notice-info flowstate-connect-box" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 16px;border-left-color:#171717">
-			<img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="40" height="40" style="border-radius:9px;flex:none">
 			<img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="40" height="40" style="border-radius:9px;flex:none">
 			<div style="flex:1;min-width:240px">
 				<p style="margin:0;font-size:14px"><strong><?php esc_html_e( 'FlowState is installed', 'flowstate' ); ?></strong></p>
@@ -167,16 +168,40 @@ final class FlowState_Admin {
 		wp_update_plugins();
 
 		$return_to = isset( $_GET['return_to'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['return_to'] ) ) ) : 'plugins.php';
-		$allowed   = array( 'plugins.php', 'options-general.php?page=' . self::SLUG . '&tab=settings' );
+		$allowed   = array( 'plugins.php', 'admin.php?page=' . self::SLUG . '&tab=settings' );
 		wp_safe_redirect( admin_url( in_array( $return_to, $allowed, true ) ? $return_to : 'plugins.php' ) );
 		exit;
 	}
 
 	/**
-	 * Adds the settings page.
+	 * Adds the top-level FlowState menu with one entry per screen.
 	 */
 	public static function menu(): void {
-		add_options_page( __( 'FlowState', 'flowstate' ), __( 'FlowState', 'flowstate' ), 'manage_options', self::SLUG, array( __CLASS__, 'render' ) );
+		$icon = 'data:image/svg+xml;base64,' . base64_encode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="none" stroke="#a7aaad" stroke-width="1.9" stroke-linecap="round"><path d="M3 6.4c1.9-2.1 3.8-2.1 5.7 0s3.8 2.1 5.7 0 2.6-1.4 2.6-1.4"/><path d="M3 10.6c1.9-1.2 3.8-1.2 5.7 0s3.8 1.2 5.7 0 2.6-.6 2.6-.6"/><path d="M3 14.4h14"/></g></svg>' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Inline menu icon.
+		add_menu_page( __( 'FlowState', 'flowstate' ), __( 'FlowState', 'flowstate' ), 'manage_options', self::SLUG, array( __CLASS__, 'render' ), $icon, 58 );
+		$subs = array(
+			'monitor'  => __( 'Monitor', 'flowstate' ),
+			'connect'  => __( 'Connect', 'flowstate' ),
+			'settings' => __( 'Settings', 'flowstate' ),
+			'logs'     => __( 'Logs', 'flowstate' ),
+		);
+		foreach ( $subs as $tab => $label ) {
+			add_submenu_page( self::SLUG, $label . ' ‹ ' . __( 'FlowState', 'flowstate' ), $label, 'manage_options', 'monitor' === $tab ? self::SLUG : self::SLUG . '&tab=' . $tab, 'monitor' === $tab ? array( __CLASS__, 'render' ) : '__return_null' );
+		}
+	}
+
+	/**
+	 * Highlights the submenu entry that matches the open tab.
+	 *
+	 * @param string|null $file Current submenu file.
+	 */
+	public static function submenu_file( $file ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		if ( isset( $_GET['page'] ) && self::SLUG === sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+			$tab = self::current_tab();
+			return 'monitor' === $tab ? self::SLUG : self::SLUG . '&tab=' . $tab;
+		}
+		return $file;
 	}
 
 	/**
@@ -193,7 +218,7 @@ final class FlowState_Admin {
 	 * Settings page URL.
 	 */
 	private static function settings_url(): string {
-		return admin_url( 'options-general.php?page=' . self::SLUG );
+		return admin_url( 'admin.php?page=' . self::SLUG );
 	}
 
 	/**
@@ -206,6 +231,10 @@ final class FlowState_Admin {
 		}
 		check_admin_referer( 'flowstate_connect_start' );
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checked above.
+		if ( ! empty( $_GET['wizard'] ) ) {
+			set_transient( FlowState_Onboarding::TRANSIENT_WIZARD, 1, 30 * MINUTE_IN_SECONDS );
+		}
 		$state = wp_generate_password( 32, false, false );
 		set_transient( FlowState_Settings::TRANSIENT_CONNECT_STATE, array( 'state' => $state, 'user' => get_current_user_id() ), 10 * MINUTE_IN_SECONDS );
 
@@ -241,6 +270,7 @@ final class FlowState_Admin {
 		$stored = get_transient( FlowState_Settings::TRANSIENT_CONNECT_STATE );
 		delete_transient( FlowState_Settings::TRANSIENT_CONNECT_STATE ); // One try per state.
 
+		$wizard = (bool) get_transient( FlowState_Onboarding::TRANSIENT_WIZARD );
 		$notice = 'connect_state';
 		if ( is_array( $stored ) && '' !== $state && hash_equals( (string) $stored['state'], $state ) && (int) $stored['user'] === get_current_user_id() ) {
 			$notice = 'connect_failed';
@@ -266,6 +296,11 @@ final class FlowState_Admin {
 					if ( true === $result ) {
 						$notice   = 'connected_auto';
 						$continue = self::continue_url();
+						if ( $wizard ) {
+							delete_transient( FlowState_Onboarding::TRANSIENT_WIZARD );
+							wp_safe_redirect( FlowState_Onboarding::url( 'done' ) );
+							exit;
+						}
 						if ( $continue ) {
 							// Carry on in the dashboard (choose a form, first test). The address comes from the
 							// signed connection key and must be on the service's own host.
@@ -283,6 +318,11 @@ final class FlowState_Admin {
 			}
 		}
 
+		if ( $wizard ) {
+			delete_transient( FlowState_Onboarding::TRANSIENT_WIZARD );
+			wp_safe_redirect( FlowState_Onboarding::url( 'connect', array( 'flowstate_notice' => $notice ) ) );
+			exit;
+		}
 		// Redirect so the code and state leave the address bar.
 		wp_safe_redirect( self::tab_url( 'connect', array( 'flowstate_notice' => $notice ) ) );
 		exit;
@@ -292,7 +332,7 @@ final class FlowState_Admin {
 	 * Dashboard address to continue onboarding after connecting, or '' when the stored service
 	 * address isn't on the configured service host.
 	 */
-	private static function continue_url(): string {
+	public static function continue_url(): string {
 		$conn = FlowState_Settings::connection();
 		if ( ! $conn || empty( $conn['api_base'] ) || empty( $conn['site_id'] ) ) {
 			return '';
@@ -747,7 +787,7 @@ final class FlowState_Admin {
 						}
 						?>
 					</p>
-					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'options-general.php?page=' . self::SLUG . '&tab=settings' ) ); ?>"><?php esc_html_e( 'Check for updates', 'flowstate' ); ?></a></p>
+					<p><a class="button" href="<?php echo esc_url( self::check_updates_url( 'admin.php?page=' . self::SLUG . '&tab=settings' ) ); ?>"><?php esc_html_e( 'Check for updates', 'flowstate' ); ?></a></p>
 				</td>
 			</tr>
 		</table>

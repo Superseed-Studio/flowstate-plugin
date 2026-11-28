@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.4
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,12 @@ Terms: https://flowstatepro.app/terms/ · Privacy: https://flowstatepro.app/priv
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the names of active security plugins, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.5.0 =
+* New: a short branded setup wizard opens when you activate the plugin: welcome, how test emails are handled, connect, done.
+* FlowState now has its own item in the main WordPress menu (Monitor, Connect, Settings, Logs) instead of sitting under Settings.
+* New: a FlowState widget on the WordPress Dashboard shows passed tests, anything that needs attention and the last run, or a setup prompt until the site is connected.
+* The connect reminder no longer shows the logo twice.
 
 = 0.4.4 =
 * The FlowState logo now shows on the plugin's admin page and the connect prompt.

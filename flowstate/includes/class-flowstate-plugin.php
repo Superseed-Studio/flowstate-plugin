@@ -59,6 +59,7 @@ final class FlowState_Plugin {
 
 		if ( is_admin() ) {
 			add_action( 'plugins_loaded', array( 'FlowState_Admin', 'init' ) );
+			add_action( 'plugins_loaded', array( 'FlowState_Onboarding', 'init' ) );
 		}
 	}
 
