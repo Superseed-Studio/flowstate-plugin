@@ -4,7 +4,7 @@ Tags: form testing, form monitoring, woocommerce testing, contact form 7, gravit
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.3
+Stable tag: 0.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Terms: https://flowstatepro.app/terms/ · Privacy: https://flowstatepro.app/priv
 When the service asks, the plugin reports: plugin, WordPress and PHP versions, the names of active security plugins, the list of supported forms and the pages they appear on, and WooCommerce checkout details (checkout URL, one test product). It never sends real customer or submission data. It only reports data created by its own test runs.
 
 == Changelog ==
+
+= 0.4.4 =
+* The FlowState logo now shows on the plugin's admin page and the connect prompt.
 
 = 0.4.3 =
 * New: Elementor Pro Forms (Pro 4.0.3 or newer). Finds forms in page builder data, skips their captcha and honeypot fields and CRM actions for tests, records submissions and removes the saved Collect Submissions entries afterwards.

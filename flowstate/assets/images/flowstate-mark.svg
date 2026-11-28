@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" width="480" height="480" xmlns:c2pa="http://c2pa.org/manifest" version="1.1" viewBox="0 0 480 480">
+    <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-miterlimit: 16;
+        stroke-width: 28px;
+      }
+
+      .st1 {
+        fill: #16233b;
+      }
+    </style>
+  </defs>
+  <rect class="st1" width="480" height="480" rx="104" ry="104"/>
+  <g>
+    <path class="st0" d="M99.81,164.07c46.73-51.4,93.46-51.4,140.19,0s93.46,51.4,140.19,0"/>
+    <path class="st0" d="M99.81,256.18c46.73-28.04,93.46-28.04,140.19,0s93.46,28.04,140.19,0"/>
+    <path class="st0" d="M99.81,336.28h280.39"/>
+  </g>
+  </svg>

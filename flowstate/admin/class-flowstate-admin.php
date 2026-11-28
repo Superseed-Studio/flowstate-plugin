@@ -87,6 +87,8 @@ final class FlowState_Admin {
 	private static function connect_box( bool $dismissible ): void {
 		?>
 		<div class="notice notice-info flowstate-connect-box" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 16px;border-left-color:#171717">
+			<img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="40" height="40" style="border-radius:9px;flex:none">
+			<img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="40" height="40" style="border-radius:9px;flex:none">
 			<div style="flex:1;min-width:240px">
 				<p style="margin:0;font-size:14px"><strong><?php esc_html_e( 'FlowState is installed', 'flowstate' ); ?></strong></p>
 				<p style="margin:4px 0 0"><?php esc_html_e( 'Connect it to start testing your forms. It takes about a minute.', 'flowstate' ); ?></p>
@@ -377,7 +379,7 @@ final class FlowState_Admin {
 		$notice = isset( $_GET['flowstate_notice'] ) ? sanitize_key( wp_unslash( $_GET['flowstate_notice'] ) ) : '';
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'FlowState', 'flowstate' ); ?></h1>
+			<h1 style="display:flex;align-items:center;gap:10px"><img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="32" height="32" style="border-radius:7px"><?php esc_html_e( 'FlowState', 'flowstate' ); ?></h1>
 
 			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'FlowState sections', 'flowstate' ); ?>">
 				<?php foreach ( $labels as $id => $label ) : ?>
