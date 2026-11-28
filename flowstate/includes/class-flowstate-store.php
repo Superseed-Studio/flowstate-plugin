@@ -85,8 +85,8 @@ final class FlowState_Store {
 	public static function uninstall(): void {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned tables.
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::events_table() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::nonces_table() );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::events_table() ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::nonces_table() ) );
 		// phpcs:enable
 	}
 
@@ -155,7 +155,7 @@ final class FlowState_Store {
 		global $wpdb;
 		$table = self::events_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, type, source, payload, created_at FROM {$table} WHERE test_id = %s ORDER BY id ASC", $test_id ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, type, source, payload, created_at FROM %i WHERE test_id = %s ORDER BY id ASC", $table, $test_id ), ARRAY_A );
 		return array_map( array( __CLASS__, 'hydrate' ), $rows ? $rows : array() );
 	}
 
@@ -168,7 +168,7 @@ final class FlowState_Store {
 		global $wpdb;
 		$table = self::events_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, test_id, type, source, payload, created_at FROM {$table} ORDER BY id DESC LIMIT %d", $limit ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, test_id, type, source, payload, created_at FROM %i ORDER BY id DESC LIMIT %d", $table, $limit ), ARRAY_A );
 		return array_map( array( __CLASS__, 'hydrate' ), $rows ? $rows : array() );
 	}
 
@@ -183,7 +183,7 @@ final class FlowState_Store {
 		$table  = self::events_table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-		return $wpdb->get_col( $wpdb->prepare( "SELECT test_id FROM {$table} GROUP BY test_id HAVING MIN(created_at) < %s LIMIT 200", $cutoff ) );
+		return $wpdb->get_col( $wpdb->prepare( "SELECT test_id FROM %i GROUP BY test_id HAVING MIN(created_at) < %s LIMIT 200", $table, $cutoff ) );
 	}
 
 	/**
@@ -207,7 +207,7 @@ final class FlowState_Store {
 		global $wpdb;
 		$table = self::nonces_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-		$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (jti, expires_at) VALUES (%s, %s)", $jti, gmdate( 'Y-m-d H:i:s', $exp + FlowState_JWT::LEEWAY ) ) );
+		$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (jti, expires_at) VALUES (%s, %s)", $table, $jti, gmdate( 'Y-m-d H:i:s', $exp + FlowState_JWT::LEEWAY ) ) );
 		return 1 === $inserted;
 	}
 
@@ -218,7 +218,7 @@ final class FlowState_Store {
 		global $wpdb;
 		$table = self::nonces_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE expires_at < %s", gmdate( 'Y-m-d H:i:s' ) ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE expires_at < %s", $table, gmdate( 'Y-m-d H:i:s' ) ) );
 	}
 
 	/**

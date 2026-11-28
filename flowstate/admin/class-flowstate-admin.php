@@ -21,7 +21,11 @@ final class FlowState_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ) );
 		add_action( 'admin_post_flowstate_save', array( __CLASS__, 'save' ) );
-		add_action( 'admin_post_flowstate_check_updates', array( __CLASS__, 'check_updates' ) );
+		if ( class_exists( 'FlowState_Updater' ) ) {
+			add_action( 'admin_post_flowstate_check_updates', array( __CLASS__, 'check_updates' ) );
+			add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+		}
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_action( 'admin_post_flowstate_connect_start', array( __CLASS__, 'connect_start' ) );
 		add_action( 'admin_init', array( __CLASS__, 'connect_return' ) );
 		add_action( 'admin_init', array( __CLASS__, 'activation_redirect' ) );
@@ -29,7 +33,6 @@ final class FlowState_Admin {
 		add_action( 'admin_post_flowstate_dismiss_notice', array( __CLASS__, 'dismiss_notice' ) );
 		add_action( 'wp_ajax_flowstate_board', array( __CLASS__, 'ajax_board' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FLOWSTATE_FILE ), array( __CLASS__, 'action_links' ) );
-		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
 	}
 
 	const TABS = array( 'monitor', 'connect', 'settings', 'logs' );
@@ -167,7 +170,7 @@ final class FlowState_Admin {
 		delete_site_transient( 'update_plugins' );
 		wp_update_plugins();
 
-		$return_to = isset( $_GET['return_to'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['return_to'] ) ) ) : 'plugins.php';
+		$return_to = isset( $_GET['return_to'] ) ? rawurldecode( sanitize_text_field( wp_unslash( $_GET['return_to'] ) ) ) : 'plugins.php';
 		$allowed   = array( 'plugins.php', 'admin.php?page=' . self::SLUG . '&tab=settings' );
 		wp_safe_redirect( admin_url( in_array( $return_to, $allowed, true ) ? $return_to : 'plugins.php' ) );
 		exit;
@@ -187,6 +190,22 @@ final class FlowState_Admin {
 		);
 		foreach ( $subs as $tab => $label ) {
 			add_submenu_page( self::SLUG, $label . ' ‹ ' . __( 'FlowState', 'flowstate' ), $label, 'manage_options', 'monitor' === $tab ? self::SLUG : self::SLUG . '&tab=' . $tab, 'monitor' === $tab ? array( __CLASS__, 'render' ) : '__return_null' );
+		}
+	}
+
+	/**
+	 * Loads the Monitor board's styles and refresh script on FlowState screens only.
+	 *
+	 * @param string $hook Admin page hook.
+	 */
+	public static function enqueue( $hook ): void {
+		if ( 'toplevel_page_' . self::SLUG !== $hook ) {
+			return;
+		}
+		wp_enqueue_style( 'flowstate-admin', FLOWSTATE_URL . 'assets/css/admin.css', array(), FLOWSTATE_VERSION );
+		if ( 'monitor' === self::current_tab() ) {
+			wp_enqueue_script( 'flowstate-monitor', FLOWSTATE_URL . 'assets/js/monitor.js', array(), FLOWSTATE_VERSION, true );
+			wp_add_inline_script( 'flowstate-monitor', 'window.flowstateBoard = ' . wp_json_encode( array( 'url' => add_query_arg( array( 'action' => 'flowstate_board', '_wpnonce' => wp_create_nonce( 'flowstate_board' ) ), admin_url( 'admin-ajax.php' ) ) ) ) . ';', 'before' );
 		}
 	}
 
@@ -463,41 +482,8 @@ final class FlowState_Admin {
 	 */
 	private static function render_monitor_tab(): void {
 		?>
-		<style>
-			.fs-board { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; align-items:start; margin-top:16px; }
-			@media (max-width:1100px) { .fs-board { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-			@media (max-width:600px) { .fs-board { grid-template-columns:1fr; } }
-			.fs-col { --tint:#8c8f94; border-radius:12px; padding:12px; min-height:120px; background:color-mix(in srgb, var(--tint) 10%, #fff); border:1px solid color-mix(in srgb, var(--tint) 35%, #dcdcde); }
-			.fs-col.queued { --tint:#8c8f94; } .fs-col.testing { --tint:#dba617; } .fs-col.passed { --tint:#00a32a; } .fs-col.attention { --tint:#d63638; }
-			.fs-col h2 { margin:0 0 10px 2px; font-size:14px; display:flex; align-items:center; gap:8px; }
-			.fs-col h2 .dot { width:8px; height:8px; border-radius:50%; background:var(--tint); } .fs-col h2 .n { margin-left:auto; font-weight:400; color:#646970; }
-			.fs-tile { background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:9px 11px; margin-bottom:8px; }
-			.fs-tile strong { display:block; } .fs-tile span { display:block; color:#646970; font-size:12px; margin-top:2px; word-break:break-word; }
-			.fs-col.testing .fs-tile { animation:fs-pulse 1.6s ease-in-out infinite; }
-			@keyframes fs-pulse { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--tint) 35%, transparent); } }
-			@media (prefers-reduced-motion:reduce) { .fs-col.testing .fs-tile { animation:none; } }
-			.fs-empty { color:#646970; margin:4px 2px; font-size:13px; }
-			.fs-status { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; background:#f0f0f1; color:#50575e; }
-			.fs-status.passed { background:#d1f0da; color:#00561a; } .fs-status.failed, .fs-status.error { background:#fcdada; color:#8a1f20; }
-			.fs-status.running { background:#fcf0c8; color:#6e4f00; } .fs-status.blocked, .fs-status.infra { background:#fcf0c8; color:#6e4f00; }
-		</style>
 		<p class="description" style="margin-top:12px"><?php esc_html_e( 'Where each test flow for this site is right now. Updates itself every 15 seconds.', 'flowstate' ); ?></p>
 		<div id="fs-monitor"><?php echo self::board_markup( FlowState_Feed::board() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in board_markup(). ?></div>
-		<script>
-		( function () {
-			var box = document.getElementById( 'fs-monitor' );
-			var url = <?php echo wp_json_encode( add_query_arg( array( 'action' => 'flowstate_board', '_wpnonce' => wp_create_nonce( 'flowstate_board' ) ), admin_url( 'admin-ajax.php' ) ) ); ?>;
-			function refresh() {
-				if ( document.hidden ) { return; }
-				fetch( url, { credentials: 'same-origin' } )
-					.then( function ( r ) { return r.ok ? r.text() : null; } )
-					.then( function ( t ) { if ( t ) { box.innerHTML = t; } } )
-					.catch( function () {} );
-			}
-			setInterval( refresh, 15000 );
-			document.addEventListener( 'visibilitychange', refresh );
-		}() );
-		</script>
 		<?php
 	}
 
@@ -735,8 +721,10 @@ final class FlowState_Admin {
 			<?php submit_button(); ?>
 		</form>
 
-		<h2><?php esc_html_e( 'Updates', 'flowstate' ); ?></h2>
-		<?php self::render_update_status(); ?>
+		<?php if ( class_exists( 'FlowState_Updater' ) ) : ?>
+			<h2><?php esc_html_e( 'Updates', 'flowstate' ); ?></h2>
+			<?php self::render_update_status(); ?>
+		<?php endif; ?>
 		<?php
 	}
 

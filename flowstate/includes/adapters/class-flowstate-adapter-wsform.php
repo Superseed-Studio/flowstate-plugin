@@ -33,7 +33,7 @@ class FlowState_Adapter_WSForm extends FlowState_Adapter {
 		global $wpdb;
 		$table = $wpdb->prefix . 'wsf_form';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WS Form table.
-		$rows  = $wpdb->get_results( "SELECT id, label FROM {$table} WHERE status = 'publish' ORDER BY id ASC" );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, label FROM %i WHERE status = 'publish' ORDER BY id ASC", $table ) );
 		$forms = array();
 		foreach ( (array) $rows as $row ) {
 			$id      = (int) $row->id;

@@ -33,7 +33,7 @@ class FlowState_Adapter_FluentForms extends FlowState_Adapter {
 		global $wpdb;
 		$table = $wpdb->prefix . 'fluentform_forms';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fluent Forms table.
-		$rows  = $wpdb->get_results( "SELECT id, title, form_fields FROM {$table} WHERE status = 'published' ORDER BY id ASC" );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, form_fields FROM %i WHERE status = 'published' ORDER BY id ASC", $table ) );
 		$forms = array();
 		foreach ( (array) $rows as $row ) {
 			// Multi-step forms separate steps with "form_step" elements.

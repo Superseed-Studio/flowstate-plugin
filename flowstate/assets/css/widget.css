@@ -1,0 +1,12 @@
+/* FlowState Dashboard widget. */
+#flowstate_status .fs-w-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 12px; }
+#flowstate_status .fs-w-stat { border-radius:8px; padding:10px 8px; text-align:center; background:#f6f7f7; border:1px solid #dcdcde; }
+#flowstate_status .fs-w-stat strong { display:block; font-size:22px; line-height:1.1; }
+#flowstate_status .fs-w-stat span { font-size:12px; color:#50575e; }
+#flowstate_status .fs-w-stat.ok { background:#edfaef; border-color:#b8e6c1; } #flowstate_status .fs-w-stat.ok strong { color:#00561a; }
+#flowstate_status .fs-w-stat.bad { background:#fcf0f1; border-color:#f0b8bb; } #flowstate_status .fs-w-stat.bad strong { color:#8a1f20; }
+#flowstate_status .fs-w-head { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
+#flowstate_status .fs-w-head img { border-radius:7px; flex:none; }
+#flowstate_status ul.fs-w-list { margin:0 0 12px; } #flowstate_status ul.fs-w-list li { margin:0 0 6px; }
+#flowstate_status .fs-w-actions { display:flex; gap:8px; flex-wrap:wrap; margin:0; }
+@media (max-width:480px) { #flowstate_status .fs-w-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }

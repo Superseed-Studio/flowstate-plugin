@@ -48,7 +48,9 @@ final class FlowState_Plugin {
 	 */
 	private function __construct() {
 		FlowState_Mail::init();
-		FlowState_Updater::init();
+		if ( class_exists( 'FlowState_Updater' ) ) {
+			FlowState_Updater::init();
+		}
 		FlowState_Updates::init();
 		FlowState_Security::init();
 

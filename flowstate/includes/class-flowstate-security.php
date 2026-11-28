@@ -41,7 +41,8 @@ final class FlowState_Security {
 	 * Whether allowlisting is turned on (default yes).
 	 */
 	public static function enabled(): bool {
-		return (bool) get_option( self::OPT_ENABLED, true );
+		// On by default; the WordPress.org build leaves other plugins' settings alone until an admin opts in.
+		return (bool) get_option( self::OPT_ENABLED, ! defined( 'FLOWSTATE_DIRECTORY_BUILD' ) );
 	}
 
 	/**

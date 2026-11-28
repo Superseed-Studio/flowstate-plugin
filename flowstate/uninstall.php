@@ -19,14 +19,20 @@ foreach ( array(
 	FlowState_Settings::OPT_INBOX,
 	FlowState_Settings::OPT_DISABLE_INTEGRATIONS,
 	'flowstate_db_version',
-) as $option ) {
-	delete_option( $option );
+) as $flowstate_option ) {
+	delete_option( $flowstate_option );
 }
 
 wp_clear_scheduled_hook( 'flowstate_cleanup' );
 
 delete_site_transient( 'flowstate_update_release' );
 
-foreach ( array( 'flowstate_last_update', 'flowstate_agent_ip', 'flowstate_allowlist_ip', 'flowstate_allowlisted' ) as $option ) {
-	delete_option( $option );
+foreach ( array( 'flowstate_last_update', 'flowstate_agent_ip', 'flowstate_allowlist_ip', 'flowstate_allowlisted', 'flowstate_wizard_done' ) as $flowstate_option ) {
+	delete_option( $flowstate_option );
 }
+
+foreach ( array( 'flowstate_wizard', 'flowstate_connect_state', 'flowstate_connect_error', 'flowstate_activated', 'flowstate_feed' ) as $flowstate_transient ) {
+	delete_transient( $flowstate_transient );
+}
+
+delete_metadata( 'user', 0, 'flowstate_connect_notice_dismissed', '', true );

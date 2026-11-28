@@ -27,6 +27,7 @@ final class FlowState_Onboarding {
 		add_action( 'admin_post_flowstate_wizard_save', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_flowstate_wizard_skip', array( __CLASS__, 'skip' ) );
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'register_widget' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_widget' ) );
 	}
 
 	/**
@@ -137,6 +138,7 @@ final class FlowState_Onboarding {
 			update_option( self::OPT_DONE, 1, false );
 		}
 
+		wp_enqueue_style( 'flowstate-wizard', FLOWSTATE_URL . 'assets/css/wizard.css', array(), FLOWSTATE_VERSION );
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
 		?>
@@ -147,46 +149,7 @@ final class FlowState_Onboarding {
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex,nofollow">
 	<title><?php esc_html_e( 'Set up FlowState', 'flowstate' ); ?></title>
-	<style>
-		:root { --navy:#16233b; --blue:#0069CC; --blue-d:#0057A8; --ink:#171717; --muted:#5f6368; --line:#e4e2de; --bg:#f6f5f4; --ok:#14532D; --okbg:#E1F3E6; }
-		* { box-sizing:border-box; }
-		body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; display:flex; flex-direction:column; align-items:center; padding:32px 16px 48px; }
-		.fs-brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; letter-spacing:-.02em; margin-bottom:28px; }
-		.fs-brand img { width:36px; height:36px; border-radius:9px; display:block; }
-		.fs-steps { list-style:none; margin:0 0 20px; padding:0; display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
-		.fs-steps li { display:flex; align-items:center; gap:8px; }
-		.fs-steps li + li::before { content:""; width:20px; height:1px; background:var(--line); }
-		.fs-steps .n { width:24px; height:24px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; background:#fff; border:1px solid var(--line); }
-		.fs-steps .on .n { background:var(--navy); border-color:var(--navy); color:#fff; }
-		.fs-steps .past .n { background:var(--okbg); border-color:var(--okbg); color:var(--ok); }
-		.fs-steps .on { color:var(--ink); font-weight:600; }
-		.fs-card { width:100%; max-width:560px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:36px; box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05); }
-		h1 { margin:0 0 10px; font-size:28px; line-height:1.2; letter-spacing:-.02em; }
-		p { margin:0 0 16px; }
-		.lead { font-size:17px; color:var(--muted); }
-		ul.ticks { list-style:none; margin:0 0 24px; padding:0; display:grid; gap:12px; }
-		ul.ticks li { display:flex; gap:12px; align-items:flex-start; }
-		ul.ticks .tick { flex:none; width:24px; height:24px; border-radius:50%; background:var(--okbg); color:var(--ok); display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; margin-top:1px; }
-		.fs-btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 24px; border:0; border-radius:10px; background:var(--blue); color:#fff; font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
-		.fs-btn:hover { background:var(--blue-d); color:#fff; }
-		.fs-btn:focus-visible, .fs-link:focus-visible, input:focus-visible { outline:3px solid rgba(0,105,204,.4); outline-offset:2px; }
-		.fs-actions { display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin-top:8px; }
-		.fs-link { color:var(--muted); background:none; border:0; padding:0; font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
-		.fs-link:hover { color:var(--ink); }
-		.fs-skip { margin-top:20px; font-size:14px; }
-		.fs-opt { display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border:1px solid var(--line); border-radius:12px; margin-bottom:12px; cursor:pointer; }
-		.fs-opt:has(input:checked) { border-color:var(--blue); background:#F2F8FE; }
-		.fs-opt input[type=radio] { margin:4px 0 0; accent-color:var(--blue); }
-		.fs-opt strong { display:block; }
-		.fs-opt span { color:var(--muted); font-size:14px; }
-		.fs-field { margin:4px 0 20px 30px; }
-		.fs-field input { width:100%; min-height:44px; padding:0 12px; border:1px solid #c9c7c2; border-radius:8px; font:inherit; }
-		.fs-field small { display:block; color:var(--muted); margin-top:6px; }
-		.fs-err { background:#FBEAE6; color:#8a1f20; border-radius:10px; padding:12px 14px; margin:0 0 20px; font-size:15px; }
-		.fs-badge { display:inline-flex; align-items:center; gap:6px; padding:3px 12px; border-radius:99px; background:var(--okbg); color:var(--ok); font-weight:600; font-size:14px; margin-bottom:16px; }
-		.fs-note { font-size:14px; color:var(--muted); }
-		@media (max-width:520px) { .fs-card { padding:24px; } h1 { font-size:24px; } .fs-steps .t { display:none; } .fs-steps .on .t { display:inline; } }
-	</style>
+	<?php wp_print_styles( 'flowstate-wizard' ); ?>
 </head>
 <body>
 	<div class="fs-brand"><img src="<?php echo esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ); ?>" alt="" width="36" height="36"><?php esc_html_e( 'FlowState', 'flowstate' ); ?></div>
@@ -271,6 +234,17 @@ final class FlowState_Onboarding {
 	}
 
 	/**
+	 * Widget styles, on the Dashboard only.
+	 *
+	 * @param string $hook Admin page hook.
+	 */
+	public static function enqueue_widget( $hook ): void {
+		if ( 'index.php' === $hook && current_user_can( 'manage_options' ) ) {
+			wp_enqueue_style( 'flowstate-widget', FLOWSTATE_URL . 'assets/css/widget.css', array(), FLOWSTATE_VERSION );
+		}
+	}
+
+	/**
 	 * Adds the Dashboard widget for people who can manage the plugin.
 	 */
 	public static function register_widget(): void {
@@ -284,21 +258,6 @@ final class FlowState_Onboarding {
 	 * Widget body: a setup prompt until connected, then live counts and anything that needs attention.
 	 */
 	public static function widget(): void {
-		?>
-		<style>
-			#flowstate_status .fs-w-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 12px; }
-			#flowstate_status .fs-w-stat { border-radius:8px; padding:10px 8px; text-align:center; background:#f6f7f7; border:1px solid #dcdcde; }
-			#flowstate_status .fs-w-stat strong { display:block; font-size:22px; line-height:1.1; }
-			#flowstate_status .fs-w-stat span { font-size:12px; color:#50575e; }
-			#flowstate_status .fs-w-stat.ok { background:#edfaef; border-color:#b8e6c1; } #flowstate_status .fs-w-stat.ok strong { color:#00561a; }
-			#flowstate_status .fs-w-stat.bad { background:#fcf0f1; border-color:#f0b8bb; } #flowstate_status .fs-w-stat.bad strong { color:#8a1f20; }
-			#flowstate_status .fs-w-head { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
-			#flowstate_status .fs-w-head img { border-radius:7px; flex:none; }
-			#flowstate_status ul.fs-w-list { margin:0 0 12px; } #flowstate_status ul.fs-w-list li { margin:0 0 6px; }
-			#flowstate_status .fs-w-actions { display:flex; gap:8px; flex-wrap:wrap; margin:0; }
-			@media (max-width:480px) { #flowstate_status .fs-w-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-		</style>
-		<?php
 		$mark = '<img src="' . esc_url( FLOWSTATE_URL . 'assets/images/flowstate-mark.svg' ) . '" alt="" width="32" height="32">';
 		$conn = FlowState_Settings::connection();
 

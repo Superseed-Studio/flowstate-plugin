@@ -40,7 +40,10 @@ require_once FLOWSTATE_DIR . 'includes/adapters/class-flowstate-adapter-wsform.p
 require_once FLOWSTATE_DIR . 'includes/adapters/class-flowstate-adapter-elementorpro.php';
 require_once FLOWSTATE_DIR . 'includes/adapters/class-flowstate-adapter-woocommerce.php';
 require_once FLOWSTATE_DIR . 'includes/class-flowstate-api.php';
-require_once FLOWSTATE_DIR . 'includes/class-flowstate-updater.php';
+// Direct-download builds update themselves; the WordPress.org build leaves this file out.
+if ( file_exists( FLOWSTATE_DIR . 'includes/class-flowstate-updater.php' ) ) {
+	require_once FLOWSTATE_DIR . 'includes/class-flowstate-updater.php';
+}
 require_once FLOWSTATE_DIR . 'includes/class-flowstate-updates.php';
 require_once FLOWSTATE_DIR . 'includes/class-flowstate-feed.php';
 require_once FLOWSTATE_DIR . 'includes/class-flowstate-antispam.php';

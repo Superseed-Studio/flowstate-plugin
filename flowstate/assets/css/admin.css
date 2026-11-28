@@ -1,0 +1,17 @@
+/* FlowState admin: the Monitor board. */
+.fs-board { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; align-items:start; margin-top:16px; }
+@media (max-width:1100px) { .fs-board { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width:600px) { .fs-board { grid-template-columns:1fr; } }
+.fs-col { --tint:#8c8f94; border-radius:12px; padding:12px; min-height:120px; background:color-mix(in srgb, var(--tint) 10%, #fff); border:1px solid color-mix(in srgb, var(--tint) 35%, #dcdcde); }
+.fs-col.queued { --tint:#8c8f94; } .fs-col.testing { --tint:#dba617; } .fs-col.passed { --tint:#00a32a; } .fs-col.attention { --tint:#d63638; }
+.fs-col h2 { margin:0 0 10px 2px; font-size:14px; display:flex; align-items:center; gap:8px; }
+.fs-col h2 .dot { width:8px; height:8px; border-radius:50%; background:var(--tint); } .fs-col h2 .n { margin-left:auto; font-weight:400; color:#646970; }
+.fs-tile { background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:9px 11px; margin-bottom:8px; }
+.fs-tile strong { display:block; } .fs-tile span { display:block; color:#646970; font-size:12px; margin-top:2px; word-break:break-word; }
+.fs-col.testing .fs-tile { animation:fs-pulse 1.6s ease-in-out infinite; }
+@keyframes fs-pulse { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--tint) 35%, transparent); } }
+@media (prefers-reduced-motion:reduce) { .fs-col.testing .fs-tile { animation:none; } }
+.fs-empty { color:#646970; margin:4px 2px; font-size:13px; }
+.fs-status { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; background:#f0f0f1; color:#50575e; }
+.fs-status.passed { background:#d1f0da; color:#00561a; } .fs-status.failed, .fs-status.error { background:#fcdada; color:#8a1f20; }
+.fs-status.running { background:#fcf0c8; color:#6e4f00; } .fs-status.blocked, .fs-status.infra { background:#fcf0c8; color:#6e4f00; }
