@@ -1,5 +1,5 @@
 === FlowState: Form and Checkout Testing ===
-Contributors: YOUR_WPORG_USERNAME
+Contributors: tidysite
 Tags: form testing, form monitoring, woocommerce, contact form 7, gravity forms
 Requires at least: 6.2
 Tested up to: 7.1
